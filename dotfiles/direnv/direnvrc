@@ -1,0 +1,36 @@
+# direnv helpers, deployed to ~/.config/direnv/direnvrc by install/38-direnv.sh.
+
+# use_op_env ITEM [VAULT]
+#
+# Export every field of a 1Password item as an environment variable named
+# after the field's label, so a project's secrets live in 1Password instead
+# of a .env file a wipe would lose. In a project's .envrc:
+#
+#   use_op_env "env/my-project" Private
+#
+# Labels that aren't valid variable names, and the notes field, are skipped.
+# When 1Password isn't signed in it warns and loads nothing; `direnv reload`
+# after signing in. The account comes from DOTFILES_OP_ACCOUNT
+# (~/.config/dotfiles/local.env).
+use_op_env() {
+  local item="$1" vault="${2:-}" account="${DOTFILES_OP_ACCOUNT:-}"
+  if [[ -z "$account" && -f "$HOME/.config/dotfiles/local.env" ]]; then
+    account="$(. "$HOME/.config/dotfiles/local.env" && printf '%s' "${DOTFILES_OP_ACCOUNT:-}")"
+  fi
+  local args=(--account "$account")
+  [[ -n "$vault" ]] && args+=(--vault "$vault")
+  if ! op whoami --account "$account" >/dev/null 2>&1; then
+    log_error "use_op_env: 1Password CLI not signed in; ${item} not loaded (sign in, then: direnv reload)"
+    return 0
+  fi
+  local json exports
+  if ! json="$(op item get "$item" "${args[@]}" --format json --reveal 2>/dev/null)"; then
+    log_error "use_op_env: couldn't read 1Password item ${item}"
+    return 0
+  fi
+  exports="$(printf '%s' "$json" | jq -r '
+    .fields[]
+    | select(.purpose != "NOTES" and .value != null and ((.label // "") | test("^[A-Za-z_][A-Za-z0-9_]*$")))
+    | "export \(.label)=\(.value | @sh)"')"
+  eval "$exports"
+}

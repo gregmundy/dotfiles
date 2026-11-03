@@ -10,6 +10,10 @@ log "Installing direnv..."
 
 brew_install_formula direnv
 
+# Helpers for .envrc files (use_op_env: load a project's secrets from 1Password).
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+deploy_file "${REPO_ROOT}/dotfiles/direnv/direnvrc" "${HOME}/.config/direnv/direnvrc"
+
 log "Ensuring Oh My Zsh direnv plugin is enabled..."
 
 if [[ ! -f "${ZSHRC}" ]]; then

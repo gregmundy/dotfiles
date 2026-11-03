@@ -398,6 +398,74 @@ test_claude_config_on_fresh_machine() {
   assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/cc.out")"
 }
 
+test_private_repo_skips_quietly_for_forks() {
+  local bin; bin="$(fake_bin)"
+  fake_cmd "$bin" gh "touch '$TMP_ROOT/gh-called'; exit 1"
+  /bin/rm -f "$TMP_ROOT/gh-called"
+  PATH="$bin:/usr/bin:/bin"
+  ( export DOTFILES_PRIVATE_REPO=""; source_installer "$ROOT/install/88-private.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) > "$TMP_ROOT/p.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/p.out")"
+  [[ ! -f "$TMP_ROOT/gh-called" ]] || fail "touched gh without a private repo configured"
+  assert_eq "$(grep -c 'NOTES:$' "$TMP_ROOT/p.out")" "1" "no notes expected: $(cat "$TMP_ROOT/p.out")"
+}
+
+test_private_repo_notes_when_gh_signed_out() {
+  local bin; bin="$(fake_bin)"
+  fake_cmd "$bin" gh 'exit 1'
+  PATH="$bin:/usr/bin:/bin"
+  ( export DOTFILES_PRIVATE_REPO="me/private"; source_installer "$ROOT/install/88-private.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) > "$TMP_ROOT/p.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/p.out")"
+  assert_contains "$(cat "$TMP_ROOT/p.out")" "gh auth login"
+}
+
+test_private_repo_clones_and_installs() {
+  local bin; bin="$(fake_bin)"
+  # A fake private repo whose install.sh leaves a marker.
+  local src="$TMP_ROOT/private-src.$RANDOM"; mkdir -p "$src"
+  printf '#!/bin/sh\ntouch "%s/installed"\n' "$TMP_ROOT" > "$src/install.sh"; chmod +x "$src/install.sh"
+  fake_cmd "$bin" gh "case \"\$1 \$2\" in 'auth status') exit 0 ;; 'repo clone') cp -R '$src' \"\$4\" ;; esac"
+  /bin/rm -f "$TMP_ROOT/installed"
+  PATH="$bin:/usr/bin:/bin"
+  ( export DOTFILES_PRIVATE_REPO="me/private"; source_installer "$ROOT/install/88-private.sh" ) > "$TMP_ROOT/p.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/p.out")"
+  [[ -f "$TMP_ROOT/installed" ]] || fail "private install.sh not run: $(tail -5 "$TMP_ROOT/p.out")"
+}
+
+test_use_op_env_exports_item_fields() {
+  local bin; bin="$(fake_bin)"
+  cat > "$TMP_ROOT/item.json" <<'JSON'
+{"fields":[
+ {"id":"notesPlain","label":"notesPlain","purpose":"NOTES","value":"ignore me"},
+ {"id":"a","label":"DATABASE_URL","value":"postgres://u:p@h/db?x=1&y='q'"},
+ {"id":"b","label":"API_KEY","value":"sk-123 456"},
+ {"id":"c","label":"not a var","value":"skip"}
+]}
+JSON
+  fake_cmd "$bin" op "case \"\$1\" in whoami) exit 0 ;; item) cat '$TMP_ROOT/item.json' ;; esac"
+  PATH="$bin:/usr/bin:/bin:/opt/homebrew/bin"
+  log_error() { echo "direnv: $*" >&2; }
+  export DOTFILES_OP_ACCOUNT="example.1password.com"
+  # shellcheck source=/dev/null
+  source "$ROOT/dotfiles/direnv/direnvrc"
+  use_op_env "env/app" Private
+  assert_eq "${DATABASE_URL:-}" "postgres://u:p@h/db?x=1&y='q'"
+  assert_eq "${API_KEY:-}" "sk-123 456"
+  [[ -z "${notesPlain:-}" ]] || fail "exported the notes field"
+}
+
+test_use_op_env_warns_when_signed_out() {
+  local bin; bin="$(fake_bin)"
+  fake_cmd "$bin" op 'exit 1'
+  PATH="$bin:/usr/bin:/bin:/opt/homebrew/bin"
+  log_error() { echo "direnv: $*" >&2; }
+  export DOTFILES_OP_ACCOUNT="example.1password.com"
+  # shellcheck source=/dev/null
+  source "$ROOT/dotfiles/direnv/direnvrc"
+  local err; err="$(use_op_env "env/app" Private 2>&1)"
+  assert_eq "$?" "0"
+  assert_contains "$err" "not signed in"
+}
+
 # ── preflight ───────────────────────────────────────────────────────────
 
 load_preflight() {
