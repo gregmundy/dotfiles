@@ -195,6 +195,21 @@ test_erlang_build_uses_openssl3_and_failure_is_note() {
   assert_contains "$(cat "$TMP_ROOT/elixir.out")" "./setup.sh elixir"
 }
 
+test_1password_first_does_not_wait() {
+  local bin; bin="$(fake_bin)"
+  fake_cmd "$bin" brew 'exit 0'
+  fake_cmd "$bin" op 'exit 1'                               # not signed in
+  fake_cmd "$bin" open "echo \"\$@\" > '$TMP_ROOT/open-args'"
+  PATH="$bin:/usr/bin:/bin"
+  export DOTFILES_OP_ACCOUNT="example.1password.com"
+  local start=$SECONDS
+  ( source_installer "$ROOT/install/03-1password.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) > "$TMP_ROOT/op.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/op.out")"
+  (( SECONDS - start <= 5 )) || fail "waited $((SECONDS - start))s"
+  assert_contains "$(cat "$TMP_ROOT/open-args" 2>/dev/null)" "1Password"
+  assert_contains "$(cat "$TMP_ROOT/op.out")" "Integrate with 1Password CLI"
+}
+
 # ── preflight ───────────────────────────────────────────────────────────
 
 load_preflight() {

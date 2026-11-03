@@ -4,11 +4,9 @@ set -euo pipefail
 # shellcheck source=/dev/null
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/bootstrap.sh"
 
-log "Installing 1Password and SSH config..."
+log "Installing SSH config..."
 
-# Install 1Password and CLI
-brew_install_cask 1password
-brew_install_cask 1password-cli
+# 1Password itself is installed first, by 03-1password.sh.
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SSH_DIR="${HOME}/.ssh"
@@ -45,4 +43,3 @@ fi
 
 log "✓ SSH config installed"
 
-log "NOTE: 1Password SSH agent: Open 1Password → Settings → Developer → Enable 'Use the SSH Agent' and 'Integrate with 1Password CLI'"
