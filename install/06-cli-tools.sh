@@ -56,6 +56,18 @@ brew_install_formula jless
 # Cross-shell prompt
 brew_install_formula starship
 
+# Media conversion
+brew_install_formula ffmpeg
+
+# GitHub Actions workflow linter
+brew_install_formula actionlint
+
+# Rewriting git history (repo splits)
+brew_install_formula git-filter-repo
+
+# Dock layout from a file (install/11-dock.sh)
+brew_install_formula dockutil
+
 # Font used by Ghostty and VS Code configs
 brew_install_cask font-jetbrains-mono-nerd-font
 

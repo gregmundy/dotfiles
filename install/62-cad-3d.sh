@@ -6,6 +6,9 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/bootstrap.sh"
 
 log "Installing CAD and 3D printing tools..."
 
+# Blender - 3D modeling
+brew_install_cask blender
+
 # Bambu Studio - 3D printer slicer
 brew_install_cask bambu-studio
 

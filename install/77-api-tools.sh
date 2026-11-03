@@ -11,5 +11,8 @@ brew_install_cask insomnia
 # ngrok - public tunnels to localhost, for webhook testing
 brew_install_cask ngrok
 
+# Fly.io CLI
+brew_install_formula flyctl
+
 log "✓ API tools installed"
 log "NOTE: ngrok needs an authtoken before first use: ngrok config add-authtoken <token>"

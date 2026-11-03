@@ -5,7 +5,6 @@ set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/bootstrap.sh"
 
 log "Installing productivity tools..."
-brew_install_cask raycast
 brew_install_cask obsidian
 brew_install_cask notion
 brew_install_cask spotify
@@ -14,6 +13,7 @@ brew_install_cask todoist-app
 brew_install_cask appcleaner
 brew_install_cask linear
 brew_install_cask figma
+brew_install_cask grammarly-desktop
 
 log "Installing entertainment..."
 brew_install_cask steam
