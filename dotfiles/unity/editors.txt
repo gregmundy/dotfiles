@@ -1,7 +1,8 @@
 # Unity editors setup installs (via Unity Hub's headless CLI), one per line:
-#   <version> <changeset> <module>...
+#   latest <module>...                   newest stable (f) release at install time
+#   <version> <changeset> <module>...    a specific version
 # The changeset is the hash in Unity's "Unity version X (changeset)" string;
 # Unity Hub needs it for versions outside its current release list. Modules
 # are Unity Hub module IDs (see: Unity Hub -- --headless help).
-# Every Unity project in ~/Development pins this version.
-6000.6.2f1 770e33f6875c ios webgl documentation
+# Projects pin their own version; Unity Hub offers to install it when you open one.
+latest ios webgl documentation

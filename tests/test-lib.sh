@@ -313,6 +313,8 @@ test_apple_apps_skip_when_not_signed_in() {
 }
 
 test_unity_editor_install_args_and_failure_note() {
+  printf '6000.6.2f1 770e33f6875c ios webgl documentation\n' > "$TMP_ROOT/editors-pinned.txt"
+  export UNITY_EDITORS_FILE="$TMP_ROOT/editors-pinned.txt"
   local bin; bin="$(fake_bin)"
   fake_cmd "$bin" brew 'exit 0'
   fake_cmd "$bin" unity-hub "echo \"\$@\" > '$TMP_ROOT/hub-args'; exit 1"
@@ -340,6 +342,8 @@ test_unity_editor_skipped_until_hub_opened_once() {
 }
 
 test_unity_editor_already_installed_is_skipped() {
+  printf '6000.6.2f1 770e33f6875c ios webgl documentation\n' > "$TMP_ROOT/editors-pinned.txt"
+  export UNITY_EDITORS_FILE="$TMP_ROOT/editors-pinned.txt"
   local bin; bin="$(fake_bin)"
   fake_cmd "$bin" brew 'exit 0'
   fake_cmd "$bin" unity-hub "touch '$TMP_ROOT/hub-called'"
@@ -723,6 +727,66 @@ test_private_install_failure_becomes_note() {
     source_installer "$ROOT/install/88-private.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) > "$TMP_ROOT/pf2.out" 2>&1
   assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/pf2.out")"
   assert_contains "$(cat "$TMP_ROOT/pf2.out")" "./setup.sh private"
+}
+
+test_python_installs_newest_stable() {
+  local bin; bin="$(fake_bin)"
+  /bin/rm -f "$TMP_ROOT/uv-calls"
+  fake_cmd "$bin" brew 'exit 0'
+  fake_cmd "$bin" uv "echo \"\$*\" >> '$TMP_ROOT/uv-calls'
+    case \"\$*\" in
+      'python list --only-downloads'*) printf 'cpython-3.15.0a3-macos-aarch64-none   <download available>\ncpython-3.14.7-macos-aarch64-none   <download available>\ncpython-3.13.15-macos-aarch64-none  <download available>\n' ;;
+      'python list --only-installed'*) ;;
+    esac; exit 0"
+  PATH="$bin:/usr/bin:/bin"
+  ( source_installer "$ROOT/install/92-python.sh" ) > "$TMP_ROOT/py.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/py.out")"
+  local calls; calls="$(grep '^python install' "$TMP_ROOT/uv-calls")"
+  assert_contains "$calls" "python install 3.14.7"
+  [[ "$calls" != *3.12* && "$calls" != *3.13* && "$calls" != *3.15.0a3* ]] || fail "installed an old or prerelease Python: $calls"
+}
+
+test_node_installs_newest_stable_not_prerelease() {
+  local bin; bin="$(fake_bin)"
+  fake_cmd "$bin" brew 'exit 0'
+  fake_cmd "$bin" node 'echo v26.14.0'
+  fake_cmd "$bin" npm 'echo "{}"'
+  export HOME="$TMP_ROOT/nodehome.$RANDOM"; mkdir -p "$HOME/.nvm/alias"
+  printf 'plugins=(git nvm)\nzstyle ":omz:plugins:nvm" autoload true\nsource $ZSH/oh-my-zsh.sh\n' > "$HOME/.zshrc"
+  cat > "$HOME/.nvm/nvm.sh" <<NVM
+nvm() {
+  echo "\$*" >> '$TMP_ROOT/nvm-calls'
+  case "\$1" in
+    ls-remote) : "\$NVM_UNSET_LIKE_REAL_NVM"   # real nvm trips over set -u here
+               printf '        v24.11.0   (LTS: Krypton)\n->     v26.13.0   (Latest LTS)\n       v26.14.0\n       v27.0.0-alpha.0.0.0\n' ;;
+    version-remote) echo v26.13.0 ;;
+    ls) return 1 ;;
+  esac
+  return 0
+}
+NVM
+  /bin/rm -f "$TMP_ROOT/nvm-calls"
+  PATH="$bin:/usr/bin:/bin:/opt/homebrew/bin"
+  ( TEST_HOME="$HOME" source_installer "$ROOT/install/91-node.sh" ) > "$TMP_ROOT/node.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/node.out")"
+  assert_contains "$(cat "$TMP_ROOT/nvm-calls")" "install v26.14.0"
+  [[ "$(cat "$TMP_ROOT/nvm-calls")" != *alpha* ]] || fail "installed a prerelease Node"
+}
+
+test_unity_installs_newest_stable_editor() {
+  local bin; bin="$(fake_bin)"
+  fake_cmd "$bin" brew 'exit 0'
+  fake_cmd "$bin" unity-hub "case \"\$*\" in
+    *'editors -r'*) printf '7000.0.0a12 (Apple silicon)\n6000.7.0b7  (Apple silicon)\n6000.3.28f1 (Apple silicon)\n6000.6.8f1  (Apple silicon)\n6000.0.85f2 (Apple silicon)\n' ;;
+    *install*) echo \"\$@\" > '$TMP_ROOT/hub-install' ;;
+  esac"
+  /bin/rm -f "$TMP_ROOT/hub-install"
+  PATH="$bin:/usr/bin:/bin"
+  export UNITY_HUB_BIN="$bin/unity-hub" UNITY_EDITORS_DIR="$TMP_ROOT/editors.$RANDOM"
+  export UNITY_HUB_SUPPORT_DIR="$TMP_ROOT/hub-support"; mkdir -p "$UNITY_HUB_SUPPORT_DIR"
+  ( source_installer "$ROOT/install/86-unity.sh" ) > "$TMP_ROOT/u3.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/u3.out")"
+  assert_eq "$(cat "$TMP_ROOT/hub-install" 2>/dev/null)" "-- --headless install --version 6000.6.8f1 --module ios --module webgl --module documentation"
 }
 
 # ── runner ──────────────────────────────────────────────────────────────

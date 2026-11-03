@@ -7,21 +7,19 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/bootstrap.sh"
 log "Installing uv (Python package/version manager)..."
 brew_install_formula uv
 
-log "Installing Python versions via uv..."
-
-# Helper to check if Python version is installed
-uv_has_python() {
-  uv python list --only-installed 2>/dev/null | grep -q "cpython-$1"
-}
-
-# Install Python versions if not present
-for version in 3.12 3.13; do
-  if uv_has_python "$version"; then
-    log "✓ Python $version already installed"
-  else
-    run uv python install "$version"
-    log "✓ Python $version installed"
-  fi
-done
+# Always the newest stable CPython (no alphas/betas, no free-threaded builds).
+# Projects that need an older one get it from uv on demand.
+log "Installing the newest Python via uv..."
+PY_LATEST="$(uv python list --only-downloads 2>/dev/null | awk '{print $1}' \
+  | sed -n 's/^cpython-\([0-9]*\.[0-9]*\.[0-9]*\)-macos-.*/\1/p' | sort -V | tail -n 1)"
+if [[ -z "${PY_LATEST}" ]]; then
+  log "NOTE: Couldn't find the newest Python release (offline?). Re-run ./setup.sh python"
+elif uv python list --only-installed 2>/dev/null | grep -q "cpython-${PY_LATEST}-"; then
+  log "✓ Python ${PY_LATEST} already installed"
+elif run uv python install "${PY_LATEST}" --default; then
+  log "✓ Python ${PY_LATEST} installed (python3 on PATH via ~/.local/bin)"
+else
+  install_failed runtime "python ${PY_LATEST}" "./setup.sh python"
+fi
 
 log "✓ Python/uv setup complete"

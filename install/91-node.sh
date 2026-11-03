@@ -40,7 +40,7 @@ log "Configuring nvm oh-my-zsh plugin..."
 if [[ ! -f "${ZSHRC}" ]]; then
   if dry_run; then
     ui_plan "enable the nvm OMZ plugin and .nvmrc autoload in ~/.zshrc"
-    ui_plan "install the current Node LTS, pin it as default, and install default-packages"
+    ui_plan "install the newest Node.js release, pin it as default, and install default-packages"
     return 0
   fi
   log "ERROR: ${ZSHRC} not found. Install Oh My Zsh first."
@@ -110,19 +110,24 @@ if ! command -v nvm &>/dev/null; then
   return 0
 fi
 
-# Install latest LTS and set as default
-log "Installing latest LTS Node.js..."
-LTS_VERSION="$(nvm version-remote --lts 2>/dev/null || echo "")"
-if [[ -z "${LTS_VERSION}" || "${LTS_VERSION}" == "N/A" ]]; then
-  log "ERROR: Could not resolve the current Node LTS version (offline?)"
-  return 1
+# Install the newest stable Node.js (Current, not LTS; never an alpha, beta,
+# rc or nightly) and set it as default.
+log "Installing the newest Node.js..."
+# `set +u` inside the substitution: nvm isn't safe under nounset (ls-remote
+# dies on an unbound variable).
+NODE_VERSION="$(set +u; nvm ls-remote --no-colors 2>/dev/null \
+  | awk '{for (i = 1; i <= NF; i++) if ($i ~ /^v[0-9]+\.[0-9]+\.[0-9]+$/) print $i}' \
+  | sort -V | tail -n 1 || true)"
+if [[ -z "${NODE_VERSION}" ]]; then
+  install_failed runtime "node" "./setup.sh node (couldn't list Node releases; offline?)"
+  return 0
 fi
 
-if nvm ls "${LTS_VERSION}" &>/dev/null; then
-  log "✓ Node.js LTS (${LTS_VERSION}) already installed"
+if nvm ls "${NODE_VERSION}" &>/dev/null; then
+  log "✓ Node.js ${NODE_VERSION} already installed"
 else
-  run nvm install "${LTS_VERSION}"
-  log "✓ Node.js LTS (${LTS_VERSION}) installed"
+  run nvm install "${NODE_VERSION}"
+  log "✓ Node.js ${NODE_VERSION} installed"
 fi
 
 # Pin the default alias to the concrete version rather than the floating
@@ -133,16 +138,16 @@ fi
 # Compare the raw alias target, not `nvm version default`: that resolves the
 # alias, so a floating `lts/*` would look "already pinned" whenever it happens
 # to point at the installed LTS today.
-if [[ "$(cat "${NVM_DIR}/alias/default" 2>/dev/null)" == "${LTS_VERSION}" ]]; then
-  log "✓ Default alias already ${LTS_VERSION}"
+if [[ "$(cat "${NVM_DIR}/alias/default" 2>/dev/null)" == "${NODE_VERSION}" ]]; then
+  log "✓ Default alias already ${NODE_VERSION}"
 else
-  run nvm alias default "${LTS_VERSION}" >/dev/null
-  log "✓ Default alias set to ${LTS_VERSION}"
+  run nvm alias default "${NODE_VERSION}" >/dev/null
+  log "✓ Default alias set to ${NODE_VERSION}"
 fi
 nvm use default --silent >/dev/null 2>&1 || true  # dry-run: safe (current process only)
 
-if dry_run && ! nvm ls "${LTS_VERSION}" &>/dev/null; then
-  ui_plan "install default-packages into ${LTS_VERSION} and enable corepack"
+if dry_run && ! nvm ls "${NODE_VERSION}" &>/dev/null; then
+  ui_plan "install default-packages into ${NODE_VERSION} and enable corepack"
   log "✓ nvm setup complete (dry run)"
   return 0
 fi
@@ -154,7 +159,7 @@ log "   npm version: $(npm --version)"
 # from the default version so a list change (or a version installed before
 # the file existed) still converges.
 if [[ -f "${DEST_PACKAGES}" ]]; then
-  log "Ensuring default-packages are installed for ${LTS_VERSION}..."
+  log "Ensuring default-packages are installed for ${NODE_VERSION}..."
   INSTALLED_GLOBALS="$(npm ls -g --depth=0 --json 2>/dev/null | jq -r '.dependencies // {} | keys[]' || true)"
   while IFS= read -r pkg || [[ -n "${pkg}" ]]; do
     pkg="${pkg%%#*}"

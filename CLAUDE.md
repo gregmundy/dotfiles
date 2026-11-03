@@ -20,7 +20,7 @@ This runs installer scripts in `install/` in numeric order (00-*, 05-*, 10-*, et
 
 ## Upgrading
 
-`./upgrade.sh` updates what setup installed (setup itself never upgrades). Sections: `brew mas node elixir rust python npm claude codex vscode cleanup` (default) plus `xcode` on request; `--dry-run` and `--greedy`. The node and elixir sections source the corresponding installers, so the "install latest and repin" logic lives in one place. Same `run`/`dry_run` helpers, covered by `tests/lint-side-effects.sh`.
+`./upgrade.sh` updates what setup installed (setup itself never upgrades; a brand-new install always gets the newest stable release of everything, Node and Unity included, never prereleases). Sections: `brew mas node elixir rust python npm claude codex vscode cleanup` (default) plus `xcode` on request; `--dry-run` and `--greedy`. The node and elixir sections source the corresponding installers, so the "install latest and repin" logic lives in one place. Same `run`/`dry_run` helpers, covered by `tests/lint-side-effects.sh`.
 
 ## Uninstalling
 
