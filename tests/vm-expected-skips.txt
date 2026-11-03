@@ -1,0 +1,8 @@
+# Notes a VM test is allowed to end with (extended regexes, matched against
+# each "failed or timed out" note in setup's summary). Anything else fails
+# tests/vm.sh test. Keep each entry tied to a reason a VM can't do it.
+#
+# Autodesk Fusion's installer sits at 0% CPU forever in a VM (seen twice).
+cask autodesk-fusion
+# VS Code's command-line tool hangs when VS Code has never been opened.
+vscode-extension

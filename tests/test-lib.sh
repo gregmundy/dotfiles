@@ -491,6 +491,29 @@ test_use_op_env_warns_when_signed_out() {
   assert_contains "$err" "not signed in"
 }
 
+vm_log() { # vm_log FILE NOTE...
+  { echo " [3/43] cli-tools"; echo " Post-install setup"
+    local n; for n in "${@:2}"; do echo "   → $n"; done
+    echo "│        ✓  Setup complete        │"; } > "$1"
+}
+
+test_vm_report_allows_expected_skips() {
+  local log="$TMP_ROOT/vm-ok.log"
+  vm_log "$log" "cask autodesk-fusion failed or timed out — retry: brew install --cask autodesk-fusion" \
+                "vscode-extension ms-python.python failed or timed out — retry: ./setup.sh vscode" \
+                "Xcode skipped: 1Password isn't signed in"
+  DOTFILES_VM_STATE="$TMP_ROOT/vmstate" "$ROOT/tests/vm.sh" report "$log" > "$TMP_ROOT/r.out" 2>&1
+  assert_eq "$?" "0" "$(cat "$TMP_ROOT/r.out")"
+}
+
+test_vm_report_fails_on_unexpected() {
+  local log="$TMP_ROOT/vm-bad.log"
+  vm_log "$log" "formula tlrc failed or timed out — retry: brew install tlrc"
+  DOTFILES_VM_STATE="$TMP_ROOT/vmstate" "$ROOT/tests/vm.sh" report "$log" > "$TMP_ROOT/r.out" 2>&1
+  assert_eq "$?" "1"
+  assert_contains "$(cat "$TMP_ROOT/r.out")" "UNEXPECTED: formula tlrc"
+}
+
 # ── preflight ───────────────────────────────────────────────────────────
 
 load_preflight() {
