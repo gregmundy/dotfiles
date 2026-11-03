@@ -9,8 +9,9 @@
 #   use_op_env "env/my-project" Private
 #
 # Labels that aren't valid variable names, and the notes field, are skipped.
-# When 1Password isn't signed in it warns and loads nothing; `direnv reload`
-# after signing in. The account comes from DOTFILES_OP_ACCOUNT
+# 1Password may show a Touch ID prompt. If it can't be read (locked, CLI
+# integration off, item missing) it warns and loads nothing; `direnv reload`
+# after unlocking. The account comes from DOTFILES_OP_ACCOUNT
 # (~/.config/dotfiles/local.env).
 use_op_env() {
   local item="$1" vault="${2:-}" account="${DOTFILES_OP_ACCOUNT:-}"
@@ -19,13 +20,11 @@ use_op_env() {
   fi
   local args=(--account "$account")
   [[ -n "$vault" ]] && args+=(--vault "$vault")
-  if ! op whoami --account "$account" >/dev/null 2>&1; then
-    log_error "use_op_env: 1Password CLI not signed in; ${item} not loaded (sign in, then: direnv reload)"
-    return 0
-  fi
+  # No `op whoami` gate: with 1Password's app integration, `op item get`
+  # shows a Touch ID prompt when the session has lapsed and then succeeds.
   local json exports
   if ! json="$(op item get "$item" "${args[@]}" --format json --reveal 2>/dev/null)"; then
-    log_error "use_op_env: couldn't read 1Password item ${item}"
+    log_error "use_op_env: ${item} not loaded — 1Password CLI not signed in (or the item is missing). Unlock 1Password, then: direnv reload"
     return 0
   fi
   exports="$(printf '%s' "$json" | jq -r '

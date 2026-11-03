@@ -29,6 +29,8 @@ echo notes > "$D/notes.md"
 repo_with_remote app; echo 'SECRET=1' > "$D/app/.env.local"; echo '.env.local' > "$D/app/.gitignore"; g "$D/app" add .gitignore; g "$D/app" commit -m ignore; g "$D/app" push
 echo 'use_op_env "env/app" Private' > "$D/app/.envrc"; echo '.envrc' >> "$D/app/.gitignore"; g "$D/app" add .gitignore; g "$D/app" commit -m envrc; g "$D/app" push
 repo_with_remote leaky; printf 'export TOKEN=abc123\n' > "$D/leaky/.envrc"; echo '.envrc' > "$D/leaky/.gitignore"; g "$D/leaky" add .gitignore; g "$D/leaky" commit -m i; g "$D/leaky" push
+repo_with_remote noexport; printf 'API_KEY=sk-abc\n# comment\nMODEL=x\n' > "$D/noexport/.envrc"; echo '.envrc' > "$D/noexport/.gitignore"; g "$D/noexport" add .gitignore; g "$D/noexport" commit -m i; g "$D/noexport" push
+echo 'OLD=1' > "$D/app/.env.local.migrated"
 mkdir -p "$H/.weird" "$H/.nvm/versions" "$H/Documents" "$H/Downloads"
 echo report > "$H/Downloads/report.pdf"
 mkdir -p "$H/.appstoreconnect/private_keys"; echo k > "$H/.appstoreconnect/private_keys/AuthKey_X.p8"
@@ -67,6 +69,8 @@ expect '^LOST +Development/_backups'                    "disposable folder repor
 expect '^RED +Development/app/.env.local: .*secret'     ".env file is red"
 expect_not 'app/.envrc'                                 ".envrc with only 1Password references is fine"
 expect '^RED +Development/leaky/.envrc: .*secret'       ".envrc with a literal value is red"
+expect '^RED +Development/noexport/.envrc: .*secret'    ".envrc assignment without export is red"
+expect '^RED +Development/app/.env.local.migrated: .*already in 1Password.*delete' "migrated leftovers say delete"
 expect '^RED +~/.weird: .*known-safe'                   "unknown dot-folder is red"
 expect_not '~/.nvm'                                     "disposable home folder is quiet"
 expect '^RED +~/Downloads: .*not empty'                 "non-empty Downloads is red"

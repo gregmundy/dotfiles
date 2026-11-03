@@ -112,11 +112,14 @@ secret_reason() { # secret_reason FILE -> prints a reason, or nothing
   local f="$1" base; base="$(basename "$f")"
   case "$base" in
     .env.example|.env.sample|.env.template|.env.*.example) return 0 ;;
+    .env*.migrated) echo "leftover after moving to 1Password (already in 1Password) — delete once the project works"; return 0 ;;
     .env|.env.*) echo "secret file (.env) — move its values to 1Password (use_op_env)"; return 0 ;;
     *.p8|*.p12|*.pem|*.key) echo "secret key/certificate file — make sure it's in 1Password"; return 0 ;;
     id_rsa|id_ecdsa|id_ed25519|id_dsa) echo "private SSH key on disk — use the 1Password SSH agent"; return 0 ;;
     .envrc)
-      if grep -qE '^[[:space:]]*export[[:space:]]+[A-Za-z_][A-Za-z0-9_]*=[^$[:space:]]' "$f" 2>/dev/null; then
+      # A literal value assigned to a variable (with or without `export`);
+      # values from $(op read ...) or use_op_env are fine.
+      if grep -qE '^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=[^$[:space:]]' "$f" 2>/dev/null; then
         echo "secret values in .envrc — use use_op_env instead"
       fi
       return 0 ;;

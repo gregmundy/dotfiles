@@ -13,12 +13,15 @@ op_ready() {
 # Export XCODES_USERNAME / XCODES_PASSWORD from the 1Password item named by
 # DOTFILES_APPLE_ID_ITEM (fields "username" and "password"). Returns 1 when
 # 1Password isn't ready or either value is empty.
+# No `op whoami` gate: when the CLI session has lapsed, 1Password's app
+# integration shows a Touch ID prompt on `op read` and then succeeds. The
+# time limit keeps an unanswered prompt from stalling setup.
 xcodes_credentials_from_op() {
-  [[ -n "${DOTFILES_APPLE_ID_ITEM:-}" ]] || return 1
-  op_ready || return 1
+  [[ -n "${DOTFILES_APPLE_ID_ITEM:-}" && -n "${DOTFILES_OP_ACCOUNT:-}" ]] || return 1
+  command -v op >/dev/null 2>&1 || return 1
   local user pass
-  user="$(op read --account "${DOTFILES_OP_ACCOUNT}" "${DOTFILES_APPLE_ID_ITEM}/username" 2>/dev/null || true)"
-  pass="$(op read --account "${DOTFILES_OP_ACCOUNT}" "${DOTFILES_APPLE_ID_ITEM}/password" 2>/dev/null || true)"
+  user="$(run_timeout 120 op read --account "${DOTFILES_OP_ACCOUNT}" "${DOTFILES_APPLE_ID_ITEM}/username" 2>/dev/null || true)"
+  pass="$(run_timeout 120 op read --account "${DOTFILES_OP_ACCOUNT}" "${DOTFILES_APPLE_ID_ITEM}/password" 2>/dev/null || true)"
   [[ -n "$user" && -n "$pass" ]] || return 1
   export XCODES_USERNAME="$user" XCODES_PASSWORD="$pass"
 }

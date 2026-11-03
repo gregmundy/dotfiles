@@ -273,6 +273,16 @@ test_xcode_keeps_manual_selection() {
   [[ ! -f "$TMP_ROOT/switched" ]] || fail "overrode a deliberately selected Xcode"
 }
 
+test_xcodes_credentials_let_1password_prompt() {
+  local bin; bin="$(fake_bin)"
+  fake_cmd "$bin" op 'case "$1" in whoami) exit 1 ;; read) echo "value-for-$4" ;; esac'
+  PATH="$bin:/usr/bin:/bin"
+  load_libs
+  export DOTFILES_OP_ACCOUNT="example.1password.com" DOTFILES_APPLE_ID_ITEM="op://V/item"
+  xcodes_credentials_from_op || fail "returned failure although op read works"
+  assert_eq "$XCODES_USERNAME" "value-for-op://V/item/username"
+}
+
 test_apple_apps_skip_when_not_signed_in() {
   local bin; bin="$(fake_bin)"
   fake_cmd "$bin" brew 'exit 0'
@@ -451,6 +461,21 @@ JSON
   assert_eq "${DATABASE_URL:-}" "postgres://u:p@h/db?x=1&y='q'"
   assert_eq "${API_KEY:-}" "sk-123 456"
   [[ -z "${notesPlain:-}" ]] || fail "exported the notes field"
+}
+
+test_use_op_env_lets_1password_prompt() {
+  # With the app integration, `op whoami` fails when the session has lapsed,
+  # but `op item get` shows a Touch ID prompt and succeeds.
+  local bin; bin="$(fake_bin)"
+  printf '{"fields":[{"id":"a","label":"TOKEN","value":"t0k"}]}' > "$TMP_ROOT/item2.json"
+  fake_cmd "$bin" op "case \"\$1\" in whoami) exit 1 ;; item) cat '$TMP_ROOT/item2.json' ;; esac"
+  PATH="$bin:/usr/bin:/bin:/opt/homebrew/bin"
+  log_error() { echo "direnv: $*" >&2; }
+  export DOTFILES_OP_ACCOUNT="example.1password.com"
+  # shellcheck source=/dev/null
+  source "$ROOT/dotfiles/direnv/direnvrc"
+  use_op_env "env/app" Private
+  assert_eq "${TOKEN:-}" "t0k"
 }
 
 test_use_op_env_warns_when_signed_out() {
