@@ -38,8 +38,16 @@ brew_install_formula lazydocker
 # Smarter cd with frecency
 brew_install_formula zoxide
 
-# Simplified man pages (tlrc is the official tldr client; Homebrew disabled `tldr` in 2025)
+# Simplified man pages (tlrc is the official tldr client; Homebrew disabled `tldr` in 2025).
+# Both provide the `tldr` command, so a machine that still has the old formula
+# must drop it or tlrc can't be linked.
+if brew_has_formula tldr; then
+  run brew uninstall tldr
+fi
 brew_install_formula tlrc
+if brew_has_formula tlrc && [[ ! -e "$(brew --prefix)/bin/tldr" ]]; then
+  run brew link tlrc
+fi
 
 # HTTP client
 brew_install_formula httpie

@@ -514,6 +514,44 @@ test_vm_report_fails_on_unexpected() {
   assert_contains "$(cat "$TMP_ROOT/r.out")" "UNEXPECTED: formula tlrc"
 }
 
+test_cli_tools_replaces_disabled_tldr() {
+  local bin; bin="$(fake_bin)"
+  /bin/rm -f "$TMP_ROOT/brew-calls"
+  # tldr is installed; tlrc isn't; everything else is.
+  fake_cmd "$bin" brew "echo \"\$*\" >> '$TMP_ROOT/brew-calls'
+    case \"\$*\" in
+      'list --formula tlrc') exit 1 ;;
+      'list --formula '*|'list --cask '*) exit 0 ;;
+    esac; exit 0"
+  PATH="$bin:/usr/bin:/bin"
+  ( source_installer "$ROOT/install/06-cli-tools.sh" ) > "$TMP_ROOT/cli.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/cli.out")"
+  local calls; calls="$(cat "$TMP_ROOT/brew-calls")"
+  assert_contains "$calls" "uninstall tldr"
+  # uninstall must come before the tlrc install
+  local u i
+  u="$(grep -n 'uninstall tldr' "$TMP_ROOT/brew-calls" | cut -d: -f1)"
+  i="$(grep -n '^install tlrc' "$TMP_ROOT/brew-calls" | cut -d: -f1)"
+  [[ -n "$u" && -n "$i" && "$u" -lt "$i" ]] || fail "tldr not removed before installing tlrc: $calls"
+}
+
+test_cli_tools_links_unlinked_tlrc() {
+  # tlrc installed but not linked (left behind when tldr owned the command).
+  local bin; bin="$(fake_bin)"
+  /bin/rm -f "$TMP_ROOT/brew-calls"
+  mkdir -p "$TMP_ROOT/prefix/bin"
+  fake_cmd "$bin" brew "echo \"\$*\" >> '$TMP_ROOT/brew-calls'
+    case \"\$*\" in
+      'list --formula tldr') exit 1 ;;
+      '--prefix') echo '$TMP_ROOT/prefix' ;;
+      'list --formula '*|'list --cask '*) exit 0 ;;
+    esac; exit 0"
+  PATH="$bin:/usr/bin:/bin"
+  ( source_installer "$ROOT/install/06-cli-tools.sh" ) > "$TMP_ROOT/cli.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/cli.out")"
+  assert_contains "$(cat "$TMP_ROOT/brew-calls")" "link tlrc"
+}
+
 # ── preflight ───────────────────────────────────────────────────────────
 
 load_preflight() {
