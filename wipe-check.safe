@@ -1,0 +1,91 @@
+# Known-safe list for wipe-check.sh: things in ~ (and ~/Development) that are
+# fine to lose because they live somewhere else or are rebuilt.
+#
+#   <name or glob>   <where it lives>
+#
+# Where it lives:
+#   github      in a repo (dotfiles, dotfiles-private, or the project's own)
+#   setup       recreated by ./setup.sh (still scanned for stray secret files)
+#   1password   the secret lives in 1Password (files are still scanned)
+#   icloud      iCloud Drive
+#   app-sync    the app restores it after sign-in
+#   signin      a login token; just sign in again
+#   disposable  caches, build output, downloads; nothing to keep
+#
+# Names are relative to ~ for home entries and to ~/Development for
+# Development entries. A path like ".appstoreconnect/private_keys/*.p8"
+# acknowledges a specific secret file so it stops showing as red.
+# Not listed = red, so new things get a decision. Seeded 2026-11-03.
+
+# ── ~/Development ─────────────────────────────────────────────────────
+_backups                 disposable   # old captures and repo-split bundles
+Codex                    disposable   # Codex's projectless scratch sessions
+
+# ── Shell and dotfiles (setup writes or deploys these) ────────────────
+.zshrc                   setup
+.zprofile                setup
+.oh-my-zsh               setup
+.editorconfig            setup
+.gitconfig               setup
+.gitconfig.local         setup        # preflight asks for it again
+.gitignore_global        setup
+.tmux.conf               setup
+.vimrc                   setup
+.tool-versions           setup
+.config                  setup        # ghostty, nvim, starship, direnv, gh, op, ...
+.ssh                     1password    # keys are in the 1Password SSH agent; config is in dotfiles
+.zsh_sessions            disposable
+.zsh-cache               disposable
+.zcompdump*              disposable
+.viminfo                 disposable
+*.bak.[0-9]*             disposable   # backups left by earlier setup runs
+
+# ── AI tools ──────────────────────────────────────────────────────────
+.claude                  github       # memory in dotfiles-private; settings and CLAUDE.md in dotfiles
+.claude.json             disposable   # app state; recreated on sign-in
+.claude.json.backup      disposable
+.codex                   github       # chosen settings in dotfiles; the rest is app state
+.cursor                  app-sync
+.copilot                 signin
+.impeccable              disposable
+.cagent                  disposable
+
+# ── Language runtimes and package caches (setup reinstalls) ───────────
+.asdf                    disposable
+.nvm                     disposable
+.npm                     disposable
+.yarn                    disposable
+.yarnrc                  disposable
+.bun                     disposable
+.bundle                  disposable
+.cargo                   disposable
+.rustup                  disposable
+go                       disposable
+.hex                     disposable
+.sobelow                 disposable
+.dotnet                  disposable
+.aspnet                  disposable
+.swiftpm                 disposable
+.terraform.d             disposable
+.hf-cli                  disposable
+.local                   setup        # Claude Code and Codex installers
+.cache                   disposable
+.thumbnails              disposable
+.homebrew                setup        # tap trust, written by setup
+
+# ── Apps ──────────────────────────────────────────────────────────────
+.vscode                  setup        # extensions from dotfiles/vscode/extensions.txt
+.vscode-shared           disposable
+.docker                  signin
+.fly                     signin
+.supabase                signin
+.unity                   disposable   # Unity CLI; reinstalled by its installer
+.plastic4                disposable
+.tart                    disposable   # VMs for tests/vm.sh; rebuilt with tests/vm.sh base
+.appstoreconnect         1password    # restore with dotfiles-private/bin/asc-key
+actions-runner           github       # documented in dotfiles-private/docs/runner.md
+
+# ── Acknowledged secret-looking files ─────────────────────────────────
+.claude/daemon/*.key     disposable   # Claude Code's local runtime keys
+.claude/sessions/*.key   disposable
+actions-runner/.env      disposable   # runner environment, no secrets
