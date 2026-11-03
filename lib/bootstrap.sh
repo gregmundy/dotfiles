@@ -17,6 +17,11 @@ source "${ROOT_DIR}/lib/xcodes.sh"
 # shellcheck source=/dev/null
 source "${ROOT_DIR}/lib/run.sh"
 
+# Personal, non-secret settings written by setup's preflight (never committed).
+# shellcheck source=/dev/null
+[[ -f "${HOME}/.config/dotfiles/local.env" ]] && source "${HOME}/.config/dotfiles/local.env"
+: "${DOTFILES_OP_ACCOUNT:=}" "${DOTFILES_APPLE_ID_ITEM:=}" "${DOTFILES_PRIVATE_REPO:=}"
+
 # Route log() through ui helpers.
 # Parses prefixes to pick the right style:
 #   ✓ ... already ...  → dimmed (skipped)

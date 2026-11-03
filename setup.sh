@@ -135,31 +135,15 @@ if [[ "$DRY_RUN" != "1" && -t 0 ]]; then
   sudo_keepalive_start
 fi
 
-# App Store preflight. Xcode, Developer, and TestFlight install through mas,
-# which needs an Apple Account signed in to App Store.app and offers no way to
-# check that from the command line. Ask once, up front, only when this run
-# includes those steps and the apps are actually missing.
-run_includes() {
-  local wanted="$1" f
-  for f in "${SCRIPTS[@]}"; do
-    [[ "$(basename "$f" .sh)" == "$wanted" ]] && return 0
-  done
-  return 1
-}
-app_store_apps_missing() {
-  local app have_xcode=0
-  for app in /Applications/Xcode.app /Applications/Xcode-*.app; do
-    [[ -d "$app" ]] && have_xcode=1
-  done
-  [[ "$have_xcode" == "0" || ! -d /Applications/Developer.app || ! -d /Applications/TestFlight.app ]]
-}
-if [[ -t 0 && "$DRY_RUN" != "1" ]] && { run_includes 20-xcode || run_includes 26-apple-dev; } && app_store_apps_missing; then
-  ui_step "Xcode, Developer, and TestFlight install from the Mac App Store, which needs a signed-in Apple Account."
-  if ! ui_confirm "Are you signed in to App Store.app?"; then
-    open -a "App Store" 2>/dev/null || true
-    ui_step "App Store opened. Sign in, then press Enter to continue (or press Enter now to skip those apps)."
-    read -r _
-  fi
+# Every question the run needs (git identity, personal settings, App Store
+# sign-in) is asked now, so the rest of the run can be left alone. With no
+# terminal nothing is asked. See lib/preflight.sh.
+if [[ "$DRY_RUN" != "1" ]]; then
+  # shellcheck source=/dev/null
+  source "${ROOT_DIR}/lib/run.sh"
+  # shellcheck source=/dev/null
+  source "${ROOT_DIR}/lib/preflight.sh"
+  preflight_run
 fi
 
 # Installers are sourced under set -e, so any unhandled failure ends the whole

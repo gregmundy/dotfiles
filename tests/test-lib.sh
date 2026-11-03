@@ -195,13 +195,73 @@ test_erlang_build_uses_openssl3_and_failure_is_note() {
   assert_contains "$(cat "$TMP_ROOT/elixir.out")" "./setup.sh elixir"
 }
 
+# ── preflight ───────────────────────────────────────────────────────────
+
+load_preflight() {
+  export HOME="$TMP_ROOT/home.$RANDOM"; mkdir -p "$HOME"
+  export PREFLIGHT_APPS_DIR="$TMP_ROOT/apps.$RANDOM"; mkdir -p "$PREFLIGHT_APPS_DIR"
+  PATH="/usr/bin:/bin"
+  load_libs
+  # shellcheck source=/dev/null
+  source "$ROOT/lib/preflight.sh"
+}
+
+test_preflight_noninteractive_asks_nothing() {
+  load_preflight
+  DOTFILES_INTERACTIVE=0 preflight_run < /dev/null
+  assert_eq "$?" "0"
+  assert_eq "${SETUP_APPSTORE_SIGNED_IN:-unset}" "0"
+  [[ ! -e "$HOME/.gitconfig.local" ]] || fail "wrote gitconfig.local without asking"
+  [[ ! -e "$HOME/.config/dotfiles/local.env" ]] || fail "wrote local.env without asking"
+}
+
+test_preflight_asks_everything_up_front() {
+  load_preflight
+  # name, email, signing key (blank), op account, Apple ID item, private repo, App Store? (y)
+  DOTFILES_INTERACTIVE=1 preflight_run > "$TMP_ROOT/pf.out" 2>&1 \
+    < <(printf 'Jane Doe\njane@example.com\n\nexample.1password.com\nop://Private/Apple ID\nme/dotfiles-private\ny\n')
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/pf.out")"
+  assert_eq "$(git config --file "$HOME/.gitconfig.local" user.name)" "Jane Doe"
+  assert_eq "$(git config --file "$HOME/.gitconfig.local" user.email)" "jane@example.com"
+  assert_eq "$(git config --file "$HOME/.gitconfig.local" commit.gpgsign)" "false"
+  local env="$HOME/.config/dotfiles/local.env"
+  assert_eq "$(stat -f '%Lp' "$env")" "600"
+  assert_contains "$(cat "$env")" 'DOTFILES_OP_ACCOUNT="example.1password.com"'
+  assert_contains "$(cat "$env")" 'DOTFILES_APPLE_ID_ITEM="op://Private/Apple ID"'
+  assert_contains "$(cat "$env")" 'DOTFILES_PRIVATE_REPO="me/dotfiles-private"'
+  assert_eq "$SETUP_APPSTORE_SIGNED_IN" "1"
+}
+
+test_preflight_skips_what_exists() {
+  load_preflight
+  printf '[user]\n    name = X\n' > "$HOME/.gitconfig.local"
+  mkdir -p "$HOME/.config/dotfiles"; echo 'DOTFILES_OP_ACCOUNT=""' > "$HOME/.config/dotfiles/local.env"
+  # Only the App Store question remains; answer no.
+  DOTFILES_INTERACTIVE=1 preflight_run > "$TMP_ROOT/pf.out" 2>&1 < <(printf 'n\n')
+  assert_eq "$?" "0"
+  assert_eq "$SETUP_APPSTORE_SIGNED_IN" "0"
+  assert_eq "$(cat "$HOME/.gitconfig.local")" "$(printf '[user]\n    name = X')"
+}
+
+test_git_config_never_prompts() {
+  local bin; bin="$(fake_bin)"
+  PATH="$bin:/usr/bin:/bin"
+  ( source_installer "$ROOT/install/43-git-config.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) < /dev/null > "$TMP_ROOT/git.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/git.out")"
+  assert_contains "$(cat "$TMP_ROOT/git.out")" "gitconfig.local"
+}
+
 # ── runner ──────────────────────────────────────────────────────────────
 
 FILTER="${1:-}"
 passed=0; failed=0
 for t in $(declare -F | awk '{print $3}' | grep '^test_'); do
   [[ -n "$FILTER" && "$t" != *"$FILTER"* ]] && continue
-  if ( "$t" ) > "$TMP_ROOT/$t.log" 2>&1; then
+  # Not inside `if`: bash disables errexit in conditional contexts, which would
+  # hide installer aborts that the tests are meant to catch.
+  ( "$t" ) > "$TMP_ROOT/$t.log" 2>&1
+  rc=$?
+  if [[ $rc -eq 0 ]]; then
     passed=$((passed + 1)); echo "ok   $t"
   else
     failed=$((failed + 1)); echo "FAIL $t"; sed 's/^/    /' "$TMP_ROOT/$t.log" | tail -15
