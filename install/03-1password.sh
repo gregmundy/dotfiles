@@ -12,11 +12,6 @@ log "Installing 1Password..."
 brew_install_cask 1password
 brew_install_cask 1password-cli
 
-op_ready() {
-  [[ -n "${DOTFILES_OP_ACCOUNT:-}" ]] || return 1
-  command -v op >/dev/null 2>&1 || return 1
-  op whoami --account "${DOTFILES_OP_ACCOUNT}" >/dev/null 2>&1
-}
 
 if op_ready; then
   log "✓ 1Password CLI already signed in"

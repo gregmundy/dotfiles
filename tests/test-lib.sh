@@ -23,6 +23,8 @@ load_libs() {
   source "$ROOT/lib/brew.sh"
   # shellcheck source=/dev/null
   source "$ROOT/lib/xcodes.sh"
+  # shellcheck source=/dev/null
+  source "$ROOT/lib/op.sh"
   set +e
 }
 
@@ -208,6 +210,80 @@ test_1password_first_does_not_wait() {
   (( SECONDS - start <= 5 )) || fail "waited $((SECONDS - start))s"
   assert_contains "$(cat "$TMP_ROOT/open-args" 2>/dev/null)" "1Password"
   assert_contains "$(cat "$TMP_ROOT/op.out")" "Integrate with 1Password CLI"
+}
+
+xcode_fakes() { # xcode_fakes BIN OP_BODY
+  /bin/rm -f "$TMP_ROOT/xcodes-called"   # markers are shared across tests
+  fake_cmd "$1" brew 'exit 0'
+  fake_cmd "$1" op "$2"
+  fake_cmd "$1" xcodes "touch '$TMP_ROOT/xcodes-called'; sleep 30"
+  fake_cmd "$1" sudo 'exec "$@"'
+  export XCODE_APPS_DIR="$TMP_ROOT/apps.$RANDOM"; mkdir -p "$XCODE_APPS_DIR"
+  export DOTFILES_OP_ACCOUNT="example.1password.com" DOTFILES_APPLE_ID_ITEM="op://Private/Apple ID"
+}
+
+test_xcode_skips_without_op() {
+  local bin; bin="$(fake_bin)"
+  xcode_fakes "$bin" 'exit 1'
+  PATH="$bin:/usr/bin:/bin"
+  ( source_installer "$ROOT/install/97-xcode.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) > "$TMP_ROOT/x.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/x.out")"
+  [[ ! -f "$TMP_ROOT/xcodes-called" ]] || fail "called xcodes without credentials"
+  assert_contains "$(cat "$TMP_ROOT/x.out")" "./setup.sh xcode"
+}
+
+test_xcode_skips_without_terminal() {
+  local bin; bin="$(fake_bin)"
+  xcode_fakes "$bin" 'echo secret'      # op works
+  PATH="$bin:/usr/bin:/bin"
+  ( export DOTFILES_INTERACTIVE=0; source_installer "$ROOT/install/97-xcode.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) < /dev/null > "$TMP_ROOT/x.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/x.out")"
+  [[ ! -f "$TMP_ROOT/xcodes-called" ]] || fail "started xcodes with nobody to enter the 2FA code"
+  assert_contains "$(cat "$TMP_ROOT/x.out")" "./setup.sh xcode"
+}
+
+test_xcode_2fa_unanswered_skips() {
+  local bin; bin="$(fake_bin)"
+  xcode_fakes "$bin" 'echo secret'
+  # xcodes waits for a 2FA code that never comes (prints no download progress).
+  fake_cmd "$bin" xcodes "touch '$TMP_ROOT/xcodes-called'; echo 'Enter the 6 digit code:'; sleep 61"
+  PATH="$bin:/usr/bin:/bin"
+  local start=$SECONDS
+  ( export DOTFILES_INTERACTIVE=1 DOTFILES_XCODE_2FA_TIMEOUT=2; source_installer "$ROOT/install/97-xcode.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) < /dev/null > "$TMP_ROOT/x.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/x.out")"
+  (( SECONDS - start <= 15 )) || fail "took $((SECONDS - start))s"
+  [[ -f "$TMP_ROOT/xcodes-called" ]] || fail "never started xcodes"
+  assert_contains "$(cat "$TMP_ROOT/x.out")" "./setup.sh xcode"
+  assert_contains "$(cat "$TMP_ROOT/x.out")" ".xip"
+  sleep 1
+  if pgrep -f 'sleep 61' >/dev/null; then pkill -f 'sleep 61'; fail "left xcodes' child process running"; fi
+}
+
+test_xcode_keeps_manual_selection() {
+  local bin; bin="$(fake_bin)"
+  xcode_fakes "$bin" 'exit 1'
+  fake_xcode "$XCODE_APPS_DIR" Xcode.app 27.2
+  fake_xcode "$XCODE_APPS_DIR" Xcode-27.1.0-Release.Candidate.app 27.1
+  mkdir -p "$XCODE_APPS_DIR/Xcode-27.1.0-Release.Candidate.app/Contents/Developer"
+  fake_cmd "$bin" xcode-select "case \"\$1\" in -p) echo '$XCODE_APPS_DIR/Xcode-27.1.0-Release.Candidate.app/Contents/Developer' ;; *) touch '$TMP_ROOT/switched' ;; esac"
+  /bin/rm -f "$TMP_ROOT/switched"
+  PATH="$bin:/usr/bin:/bin"
+  ( source_installer "$ROOT/install/97-xcode.sh" ) > "$TMP_ROOT/x.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/x.out")"
+  [[ ! -f "$TMP_ROOT/switched" ]] || fail "overrode a deliberately selected Xcode"
+}
+
+test_apple_apps_skip_when_not_signed_in() {
+  local bin; bin="$(fake_bin)"
+  fake_cmd "$bin" brew 'exit 0'
+  /bin/rm -f "$TMP_ROOT/mas-called"
+  fake_cmd "$bin" mas "touch '$TMP_ROOT/mas-called'; sleep 30"
+  PATH="$bin:/usr/bin:/bin"
+  export APPS_DIR="$TMP_ROOT/apps.$RANDOM"; mkdir -p "$APPS_DIR"
+  ( export SETUP_APPSTORE_SIGNED_IN=0; source_installer "$ROOT/install/98-apple-apps.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) > "$TMP_ROOT/a.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/a.out")"
+  [[ ! -f "$TMP_ROOT/mas-called" ]] || fail "ran mas while not signed in"
+  assert_contains "$(cat "$TMP_ROOT/a.out")" "./setup.sh apple"
 }
 
 # ── preflight ───────────────────────────────────────────────────────────

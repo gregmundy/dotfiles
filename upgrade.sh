@@ -17,6 +17,10 @@ source "${ROOT_DIR}/lib/ui.sh"
 source "${ROOT_DIR}/lib/sudo.sh"
 # shellcheck source=/dev/null
 source "${ROOT_DIR}/lib/run.sh"
+# shellcheck source=/dev/null
+source "${ROOT_DIR}/lib/op.sh"
+# shellcheck source=/dev/null
+[[ -f "${HOME}/.config/dotfiles/local.env" ]] && source "${HOME}/.config/dotfiles/local.env"
 
 usage() {
   cat <<'USAGE'
@@ -111,7 +115,7 @@ section_mas() {
   elif dry_run; then
     while IFS= read -r line; do [[ -n "$line" ]] && ui_plan "upgrade App Store app $line"; done <<< "$outdated"
   else
-    run mas upgrade || log "NOTE: mas upgrade failed — is App Store.app signed in?"
+    run mas upgrade || ui_defer_note "mas upgrade failed — is App Store.app signed in?"
   fi
 }
 
@@ -186,7 +190,11 @@ section_cleanup() {
 section_xcode() {
   ui_header "xcode"
   if ! have xcodes; then ui_skip "xcodes not installed"; return 0; fi
-  log "NOTE: xcodes needs an Apple ID (XCODES_USERNAME/XCODES_PASSWORD or an interactive prompt). App Store-installed Xcode is covered by the mas section instead."
+  if xcodes_credentials_from_op; then
+    ui_step "Using the Apple ID from 1Password (Apple may still ask for a 2FA code)"
+  else
+    ui_defer_note "xcodes needs an Apple ID: sign in to 1Password (DOTFILES_APPLE_ID_ITEM in ~/.config/dotfiles/local.env), or set XCODES_USERNAME/XCODES_PASSWORD."
+  fi
   run xcodes install --latest --experimental-unxip --no-superuser --select
 }
 

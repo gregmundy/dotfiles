@@ -4,12 +4,13 @@ set -euo pipefail
 # shellcheck source=/dev/null
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/bootstrap.sh"
 
-log "Installing Apple developer tools from App Store..."
-
-if ! command -v mas &>/dev/null; then
-  log "ERROR: mas not installed. Run 25-mas.sh first."
-  return 1
-fi
+# TestFlight and Apple's Developer app, from the Mac App Store via mas. Runs
+# last (with Xcode) and only when preflight confirmed an App Store sign-in:
+# without one, mas hangs instead of failing (58 minutes in a VM test). Each
+# install also has a time limit.
+log "Installing Apple developer apps from the App Store..."
+brew_install_formula mas
+MAS_TIMEOUT="${DOTFILES_MAS_TIMEOUT:-600}"
 
 # mas 7+ requests root for the steps that need it, reusing the sudo credentials
 # setup.sh cached at start. Never run it under sudo: as root the App Store
@@ -42,18 +43,24 @@ mas_install_app() {
     log "${name} is present but incomplete (missing App Store receipt or bad signature) — replacing..."
     run sudo mv "$app" "${HOME}/.Trash/${name}.app.broken-$(date +%Y%m%d-%H%M%S)"
   fi
-  if run mas install "${id}" && { dry_run || app_healthy "$name"; }; then
+  if run run_timeout "$MAS_TIMEOUT" mas install "${id}" && { dry_run || app_healthy "$name"; }; then
     log "✓ ${name} installed"
   else
     log "ERROR: ${name} could not be installed or verified via mas"
     # The App Store app itself always works once signed in; open the listing.
     run open "macappstore://apps.apple.com/app/id${id}" || true
-    log "NOTE: ${name}: App Store.app was opened on its listing — click Get/Install, then re-run './setup.sh apple-dev' to verify."
+    log "NOTE: ${name}: App Store.app was opened on its listing — click Get/Install, then re-run './setup.sh apple' to verify."
   fi
 }
+
+if [[ "${SETUP_APPSTORE_SIGNED_IN:-0}" != "1" ]] && ! dry_run \
+  && { ! app_healthy "Developer" || ! app_healthy "TestFlight"; }; then
+  log "NOTE: TestFlight and Developer skipped (App Store sign-in not confirmed). Sign in to App Store.app, then run ./setup.sh apple"
+  return 0
+fi
 
 # Second argument is the .app bundle name in /Applications.
 mas_install_app 640199958 "Developer"
 mas_install_app 899247664 "TestFlight"
 
-log "✓ Apple developer tools installed"
+log "✓ Apple developer apps installed"

@@ -16,6 +16,10 @@ source "${ROOT_DIR}/lib/fs.sh"
 source "${ROOT_DIR}/lib/xcodes.sh"
 # shellcheck source=/dev/null
 source "${ROOT_DIR}/lib/run.sh"
+# shellcheck source=/dev/null
+source "${ROOT_DIR}/lib/op.sh"
+# shellcheck source=/dev/null
+source "${ROOT_DIR}/lib/preflight.sh"
 
 # Personal, non-secret settings written by setup's preflight (never committed).
 # shellcheck source=/dev/null

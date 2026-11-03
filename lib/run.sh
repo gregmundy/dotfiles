@@ -47,6 +47,17 @@ run_timeout() {
   ' "$secs" "$@"
 }
 
+# Kill a process and everything it started, children first (so nothing is
+# orphaned to launchd and left running).
+#   kill_tree PID
+kill_tree() {
+  local child
+  for child in $(pgrep -P "$1" 2>/dev/null || true); do
+    kill_tree "$child"
+  done
+  kill "$1" 2>/dev/null || true
+}
+
 # Record a failed or timed-out install without stopping the run: an error
 # line now, and a note in the end-of-run summary with the command to retry.
 #   install_failed KIND NAME RETRY_HINT
