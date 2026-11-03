@@ -340,6 +340,64 @@ test_dock_rebuilt_when_it_differs() {
   assert_contains "$calls" "/Downloads --view fan --display stack --sort dateadded --no-restart"
 }
 
+test_codex_keys_merge_preserves_the_rest() {
+  local dir="$TMP_ROOT/codex.$RANDOM"; mkdir -p "$dir"
+  cat > "$dir/config.toml" <<'TOML'
+model = "old-model"
+notify = ["/some/local/path", "turn-ended"]
+
+[marketplaces.local]
+source = "/Users/someone/.tmp/x"
+
+[plugins."pdf@runtime"]
+enabled = false
+
+[projects."/Users/someone/Development"]
+trust_level = "trusted"
+TOML
+  cat > "$dir/keys.toml" <<'TOML'
+model = "new-model"
+service_tier = "priority"
+
+[plugins."pdf@runtime"]
+enabled = true
+
+[plugins."browser@bundled"]
+enabled = true
+
+[desktop]
+projectlessWorkspaceRoot = "{HOME}/Development/Codex"
+TOML
+  local before; before="$(cat "$dir/config.toml")"
+  HOME=/Users/tester /usr/bin/python3 -I "$ROOT/lib/toml-set.py" "$dir/keys.toml" "$dir/config.toml" > "$TMP_ROOT/m1.out"
+  assert_eq "$?" "0"
+  local out; out="$(cat "$dir/config.toml")"
+  assert_contains "$out" 'model = "new-model"'
+  assert_contains "$out" 'service_tier = "priority"'
+  assert_contains "$out" 'notify = ["/some/local/path", "turn-ended"]'
+  assert_contains "$out" 'source = "/Users/someone/.tmp/x"'
+  assert_contains "$out" 'trust_level = "trusted"'
+  assert_contains "$out" "$(printf '[plugins.\"pdf@runtime\"]\nenabled = true')"
+  assert_contains "$out" "$(printf '[plugins.\"browser@bundled\"]\nenabled = true')"
+  assert_contains "$out" 'projectlessWorkspaceRoot = "/Users/tester/Development/Codex"'
+  [[ "$out" != *'old-model'* ]] || fail "old model left behind"
+  # second run: nothing to change
+  HOME=/Users/tester /usr/bin/python3 -I "$ROOT/lib/toml-set.py" "$dir/keys.toml" "$dir/config.toml" > "$TMP_ROOT/m2.out"
+  assert_eq "$(cat "$TMP_ROOT/m2.out")" "unchanged"
+  assert_eq "$(cat "$dir/config.toml")" "$out"
+  # top-level keys stay above the first table
+  assert_eq "$(awk '/^\[/{exit} /service_tier/{print "top"}' "$dir/config.toml")" "top"
+}
+
+test_claude_config_on_fresh_machine() {
+  PATH="/usr/bin:/bin:/opt/homebrew/bin"
+  ( source_installer "$ROOT/install/78-claude-config.sh"
+    [[ -f "$HOME/.claude/CLAUDE.md" ]] || { echo "no CLAUDE.md"; exit 1; }
+    grep -q '^model = ' "$HOME/.codex/config.toml" || { echo "no codex model"; exit 1; }
+  ) > "$TMP_ROOT/cc.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/cc.out")"
+}
+
 # ── preflight ───────────────────────────────────────────────────────────
 
 load_preflight() {

@@ -137,6 +137,7 @@ tier_configs() {
   trash_if_matches "${HOME}/.ssh/config"              "${D}/ssh/config"
   trash_if_matches "${HOME}/Library/Application Support/Code/User/settings.json"    "${D}/vscode/settings.json"
   trash_if_matches "${HOME}/Library/Application Support/Code/User/keybindings.json" "${D}/vscode/keybindings.json"
+  trash_if_matches "${HOME}/.claude/CLAUDE.md"        "${D}/claude/CLAUDE.md"
 
   # Files setup generated or merged (never identical to a repo file).
   trash_path "${HOME}/.gitconfig.local"
