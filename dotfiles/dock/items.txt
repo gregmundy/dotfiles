@@ -1,4 +1,4 @@
-# The Dock, rebuilt from this list by install/11-dock.sh (via dockutil).
+# The Dock, rebuilt from this list by install/55-dock.sh (via dockutil).
 # One item per line, fields separated by "|":
 #   app|<path to .app>
 #   folder|<path>|<dockutil options>

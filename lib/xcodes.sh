@@ -18,7 +18,7 @@ xcode_newest_app() {
     ver="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2>/dev/null || true)"
     [[ -n "$ver" ]] || continue
     printf '%s\t%s\n' "$ver" "$app"
-  done | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1 | cut -f2-
+  done | sort -t$'\t' -k1,1V | tail -n 1 | cut -f2-
   return 0
 }
 

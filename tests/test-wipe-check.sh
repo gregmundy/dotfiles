@@ -45,7 +45,12 @@ Downloads	inbox
 _backups	disposable
 EOF
 
-out="$(WIPE_CHECK_HOME="$H" WIPE_CHECK_SAFE="$T/safe" "$ROOT/wipe-check.sh" --no-sync 2>&1)"
+mkdir -p "$H/Desktop"; echo draft > "$H/Desktop/draft.txt"
+# A private safe list (dotfiles-private/wipe-check.safe) is read too.
+mkdir -p "$D/dotfiles-private"; printf 'secret-project\tgithub\n' > "$D/dotfiles-private/wipe-check.safe"
+git init -q -b main "$D/dotfiles-private"
+mkdir -p "$D/secret-project"
+out="$(WIPE_CHECK_ICLOUD_DESKTOP_DOCS=0 WIPE_CHECK_HOME="$H" WIPE_CHECK_SAFE="$T/safe" "$ROOT/wipe-check.sh" --no-sync 2>&1)"
 rc=$?
 
 fails=0
@@ -74,11 +79,14 @@ expect '^RED +Development/app/.env.local.migrated: .*already in 1Password.*delet
 expect '^RED +~/.weird: .*known-safe'                   "unknown dot-folder is red"
 expect_not '~/.nvm'                                     "disposable home folder is quiet"
 expect '^RED +~/Downloads: .*not empty'                 "non-empty Downloads is red"
+expect '^RED +~/Desktop: .*iCloud'                      "Desktop without iCloud sync is red"
+expect_not 'Development/secret-project'                 "private safe list is honored"
 expect '^RED +~/.appstoreconnect/private_keys/AuthKey_X.p8: .*secret' "key file on disk is red"
 
 # A clean home exits 0.
 H2="$T/home2"; mkdir -p "$H2/Development" "$H2/Documents"
-WIPE_CHECK_HOME="$H2" WIPE_CHECK_SAFE="$T/safe" "$ROOT/wipe-check.sh" --no-sync > "$T/out2" 2>&1
+mkdir -p "$H2/Desktop"; echo x > "$H2/Desktop/x.txt"
+WIPE_CHECK_ICLOUD_DESKTOP_DOCS=1 WIPE_CHECK_HOME="$H2" WIPE_CHECK_SAFE="$T/safe" "$ROOT/wipe-check.sh" --no-sync > "$T/out2" 2>&1
 rc2=$?
 [[ $rc2 -eq 0 ]] && echo "ok   clean home exits 0" || { echo "FAIL clean home exit $rc2: $(cat "$T/out2")"; fails=$((fails + 1)); }
 

@@ -38,8 +38,8 @@ almost everything; this is the part it can't do for you, in order.
 
 ## Sign-ins and settings no script can do
 
-- **Chrome:** sign in once to each profile (personal, hcsciences.com,
-  meetsteve.ai). Bookmarks, extensions and settings come back through
+- **Chrome:** sign in once to each profile (personal, plus one per work
+  Google account). Bookmarks, extensions and settings come back through
   Google's sync. When Chrome offers to "continue in a new profile" for a work
   account that already has one, pick the existing profile; otherwise blank
   duplicates pile up.
@@ -52,8 +52,8 @@ almost everything; this is the part it can't do for you, in order.
 - **Privacy permissions** (System Settings → Privacy & Security), which Apple
   doesn't let scripts grant: Accessibility, Screen Recording and Full Disk
   Access for the apps that ask (Ghostty, Claude, Codex, Docker, Zoom).
-- **Apple signing certificate:** import it from 1Password (the HCSciences
-  vault has the signing files as Documents) into the login keychain, by
+- **Apple signing certificate:** import it from 1Password (the signing files
+  are Document items there; dotfiles-private's docs say which vault) into the login keychain, by
   double-clicking the .p12.
 - **App Store Connect API key:** `~/Development/dotfiles-private/bin/asc-key`
   when a project needs it on disk.

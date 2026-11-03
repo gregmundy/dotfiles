@@ -248,7 +248,7 @@
   It also adds an unknown dot-folder `~/.weird`. It asserts exit code 1, a `RED` line for each problem case, `OK` for the clean repo, and no crash.
 - [ ] Step 2: Run it. Expect a fail.
 - [ ] Step 3: Implement the checks from spec item G and the scan scope ([Claude's call]). Seed `wipe-check.safe` from this laptop's current `ls -A ~` output, marking each entry `github|1password|icloud|app-sync|disposable`, with `_backups` and `.claude/projects/*/*.jsonl` reported as `LOST`. The private repo is checked like any other repo.
-- [ ] Step 4: Run `bash tests/test-wipe-check.sh` and expect a pass. Then run `./wipe-check.sh` on this laptop: it should exit 1 and list smsstories, kinesse, the folders not in git, `lacie-repos-survey.md` and the six `.env` files.
+- [ ] Step 4: Run `bash tests/test-wipe-check.sh` and expect a pass. Then run `./wipe-check.sh` on this laptop: it should exit 1 and list the repos with unpushed work, the folders not in git, `lacie-repos-survey.md` and the six `.env` files.
 - [ ] Step 5: Commit: `feat: pre-wipe check`.
 
 ### Task 11: Secrets into 1Password

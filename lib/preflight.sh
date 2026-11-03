@@ -30,15 +30,18 @@ preflight_git_identity() {
     ui_note "No name or email given; git identity skipped (re-run setup to set it)."
     return 0
   fi
-  git config --file "$dest" user.name "$name"
-  git config --file "$dest" user.email "$email"
-  if [[ -n "$key" ]]; then
-    git config --file "$dest" user.signingkey "$key"
-    git config --file "$dest" commit.gpgsign true
-    git config --file "$dest" tag.gpgsign true
-  else
-    git config --file "$dest" commit.gpgsign false
-  fi
+  # Written with printf, not `git config`: preflight runs before the Command
+  # Line Tools exist, and on a fresh Mac /usr/bin/git is a stub that pops a
+  # dialog and fails.
+  {
+    printf '# Local git config (not committed to the dotfiles repo)\n'
+    printf '[user]\n    name = %s\n    email = %s\n' "$name" "$email"
+    if [[ -n "$key" ]]; then
+      printf '    signingkey = %s\n[commit]\n    gpgsign = true\n[tag]\n    gpgsign = true\n' "$key"
+    else
+      printf '[commit]\n    gpgsign = false\n'
+    fi
+  } > "$dest"
   ui_success "Wrote ~/.gitconfig.local"
 }
 

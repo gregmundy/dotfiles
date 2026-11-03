@@ -73,7 +73,7 @@ brew_install_formula actionlint
 # Rewriting git history (repo splits)
 brew_install_formula git-filter-repo
 
-# Dock layout from a file (install/11-dock.sh)
+# Dock layout from a file (install/55-dock.sh)
 brew_install_formula dockutil
 
 # Font used by Ghostty and VS Code configs

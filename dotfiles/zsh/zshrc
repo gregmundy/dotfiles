@@ -23,4 +23,4 @@ export NVM_DIR="$HOME/.nvm"
 
 # Unity's command-line tool adds itself to PATH through this file (written by
 # its installer). Only when present, so a fresh Mac doesn't error.
-[[ -f "$HOME/.unity/env" ]] && . "$HOME/.unity/env"
+if [[ -f "$HOME/.unity/env" ]]; then . "$HOME/.unity/env"; fi

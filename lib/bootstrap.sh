@@ -21,6 +21,10 @@ source "${ROOT_DIR}/lib/op.sh"
 # shellcheck source=/dev/null
 source "${ROOT_DIR}/lib/preflight.sh"
 
+# Put Homebrew on PATH if it's installed but this shell never loaded it (ssh,
+# launchd, a filtered re-run), so brew_has_formula/cask see what's installed.
+have_brew >/dev/null 2>&1 || true
+
 # Personal, non-secret settings written by setup's preflight (never committed).
 # shellcheck source=/dev/null
 [[ -f "${HOME}/.config/dotfiles/local.env" ]] && source "${HOME}/.config/dotfiles/local.env"

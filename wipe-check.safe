@@ -90,4 +90,3 @@ actions-runner           github       # documented in dotfiles-private/docs/runn
 .claude/sessions/*.key   disposable
 actions-runner/.env      disposable   # runner environment, no secrets
 .appstoreconnect/private_keys/*.p8   1password   # "App Store Connect API Key"; restore: dotfiles-private/bin/asc-key
-Development/hcsciences.com/.env.local disposable  # VERCEL_OIDC_TOKEN from `vercel env pull`; expires anyway

@@ -189,12 +189,13 @@ if [[ -d "$ZSH_DIR" ]]; then
 else
   # Pin ZSH to this HOME's install dir: an inherited $ZSH from the calling
   # shell makes the OMZ installer refuse to run ("$ZSH folder already exists").
-  install_oh_my_zsh() {
-    ZSH="$ZSH_DIR" RUNZSH=no CHSH=no sh -c \
-      "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
-  }
-  run install_oh_my_zsh
-  log "✓ oh-my-zsh installed"
+  # A failed install becomes a note; the .zshrc baseline below still gets
+  # written, so the later shell steps work and a re-run can finish OMZ.
+  if run run_timeout "${DOTFILES_VENDOR_TIMEOUT:-900}" bash -c "ZSH='$ZSH_DIR' RUNZSH=no CHSH=no sh -c \"\$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)\""; then
+    log "✓ oh-my-zsh installed"
+  else
+    install_failed installer oh-my-zsh "./setup.sh zsh"
+  fi
 fi
 
 log "Ensuring .zshrc baseline..."

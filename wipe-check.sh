@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Pre-wipe check: report everything on this Mac that a wipe would lose.
-# Read-only — it never commits, pushes, moves or deletes anything.
+# It never commits, pushes, moves or deletes anything. The one thing it writes:
+# it first copies Claude Code's memory into ~/Development/dotfiles-private
+# (bin/sync-memory) so new memories show up there as changes to commit.
 #
 #   ./wipe-check.sh            # full check
 #   ./wipe-check.sh --quick    # skip the slow secret-file scan of ~/Development
@@ -37,13 +39,16 @@ ok()   { printf 'OK    %s: %s\n' "$1" "$2"; }
 
 # ── Known-safe list ────────────────────────────────────────────────────
 # Lines: <name or glob, relative to ~ or ~/Development><TAB or spaces><where it lives>
+# The public list, plus dotfiles-private/wipe-check.safe for personal entries
+# (project names and the like) that don't belong in a public repo.
 SAFE_NAMES=(); SAFE_KINDS=()
-if [[ -f "$SAFE_FILE" ]]; then
+for list in "$SAFE_FILE" "${DEV}/dotfiles-private/wipe-check.safe"; do
+  [[ -f "$list" ]] || continue
   while read -r name kind _rest; do
     [[ -z "${name}" || "${name}" == \#* ]] && continue
     SAFE_NAMES+=("$name"); SAFE_KINDS+=("${kind:-safe}")
-  done < "$SAFE_FILE"
-fi
+  done < "$list"
+done
 # Prints the kind for a name (glob match), or nothing.
 safe_kind() {
   local i
@@ -154,12 +159,27 @@ if [[ "$QUICK" == "0" && -d "$DEV" ]]; then
 fi
 
 # ── Home folder ────────────────────────────────────────────────────────
+# Desktop and Documents are safe only when iCloud Drive syncs them.
+if [[ -n "${WIPE_CHECK_ICLOUD_DESKTOP_DOCS:-}" ]]; then
+  ICLOUD_DD="$WIPE_CHECK_ICLOUD_DESKTOP_DOCS"
+elif [[ "$(defaults read com.apple.finder FXICloudDriveDesktop 2>/dev/null || true)" == "1" \
+     && "$(defaults read com.apple.finder FXICloudDriveDocuments 2>/dev/null || true)" == "1" ]]; then
+  ICLOUD_DD=1
+else
+  ICLOUD_DD=0
+fi
 for entry in "$HOME_ROOT"/* "$HOME_ROOT"/.[!.]*; do
   [[ -e "$entry" || -L "$entry" ]] || continue
   name="$(basename "$entry")"
   if is_builtin "$name"; then
-    if [[ "$name" == "Downloads" && -n "$(ls -A "$entry" 2>/dev/null | grep -vxE '\.DS_Store|\.localized')" ]]; then
+    has_files=0
+    for f in "$entry"/* "$entry"/.[!.]*; do
+      case "$(basename "$f")" in .DS_Store|.localized|'*'|'.[!.]*') ;; *) [[ -e "$f" ]] && has_files=1 ;; esac
+    done
+    if [[ "$name" == "Downloads" && "$has_files" == "1" ]]; then
       red "~/Downloads" "not empty (it's an inbox: file things into Documents or Development)"
+    elif [[ ( "$name" == "Desktop" || "$name" == "Documents" ) && "$has_files" == "1" && "$ICLOUD_DD" != "1" ]]; then
+      red "~/${name}" "not empty, and iCloud Desktop & Documents sync is off (System Settings → Apple Account → iCloud → Drive)"
     fi
     continue
   fi

@@ -138,10 +138,10 @@ Scripts in `install/` run in numeric order:
 | Range | Category |
 |-------|----------|
 | `00-09` | Bootstrap (Homebrew, 1Password, CLI tools) |
-| `10-19` | System configuration (macOS defaults, Dock) |
+| `10-19` | System configuration (macOS defaults) |
 | `30-39` | Terminal & shell (Ghostty, Zsh, Neovim, direnv) |
 | `40-49` | Git, SSH, networking |
-| `50-59` | Browsers |
+| `50-59` | Browsers, then the Dock (after the apps it pins exist) |
 | `60-69` | Productivity, communication, 3D, AI tools |
 | `70-79` | Dev tools (Docker, IDEs, Claude/Codex config, databases) |
 | `80-89` | Mobile, Unity, and the private repo (`88-private`) |

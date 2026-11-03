@@ -158,6 +158,11 @@ test_xcode_newest_app() {
   assert_eq "$(xcode_newest_app "$dir")" "$dir/Xcode.app" "27.2 beats 27.1 and 26.4.1"
   fake_xcode "$dir" Xcode-28.0.app 28.0
   assert_eq "$(xcode_newest_app "$dir")" "$dir/Xcode-28.0.app" "28.0 beats 27.2"
+  local d2="/tmp/xcodetest$RANDOM"; mkdir -p "$d2"   # no dots in the path, like /Applications
+  fake_xcode "$d2" Xcode-27.2.app 27.2
+  fake_xcode "$d2" Xcode-27.2.1.app 27.2.1
+  local got; got="$(xcode_newest_app "$d2")"; /bin/rm -rf "$d2"
+  assert_eq "$got" "$d2/Xcode-27.2.1.app" "27.2.1 beats 27.2"
   local empty="$TMP_ROOT/empty.$RANDOM"; mkdir -p "$empty"
   assert_eq "$(xcode_newest_app "$empty")" "" "no Xcode prints nothing"
 }
@@ -353,7 +358,7 @@ test_dock_unchanged_when_it_matches() {
   local bin; bin="$(fake_bin)"
   dock_fakes "$bin" "$(printf 'Google Chrome\tfile:///Applications/Google%%20Chrome.app/\tpersistentApps\tx\tcom.google.Chrome\nDownloads\tfile://%s/Downloads/\tpersistentOthers\tx\t\n' "$TMP_ROOT/home.fixed")"
   PATH="$bin:/usr/bin:/bin"
-  ( TEST_HOME="$TMP_ROOT/home.fixed" source_installer "$ROOT/install/11-dock.sh" ) > "$TMP_ROOT/d.out" 2>&1
+  ( TEST_HOME="$TMP_ROOT/home.fixed" source_installer "$ROOT/install/55-dock.sh" ) > "$TMP_ROOT/d.out" 2>&1
   assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/d.out")"
   assert_eq "$(grep -cv '^--list' "$TMP_ROOT/dockutil-calls")" "0" "only --list expected: $(cat "$TMP_ROOT/dockutil-calls")"
 }
@@ -362,7 +367,7 @@ test_dock_rebuilt_when_it_differs() {
   local bin; bin="$(fake_bin)"
   dock_fakes "$bin" "$(printf 'Safari\tfile:///Applications/Safari.app/\tpersistentApps\tx\tcom.apple.Safari\n')"
   PATH="$bin:/usr/bin:/bin"
-  ( source_installer "$ROOT/install/11-dock.sh" ) > "$TMP_ROOT/d.out" 2>&1
+  ( source_installer "$ROOT/install/55-dock.sh" ) > "$TMP_ROOT/d.out" 2>&1
   assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/d.out")"
   local calls; calls="$(cat "$TMP_ROOT/dockutil-calls")"
   assert_contains "$calls" "--remove all --no-restart"
@@ -454,6 +459,7 @@ test_private_repo_clones_and_installs() {
   local src="$TMP_ROOT/private-src.$RANDOM"; mkdir -p "$src"
   printf '#!/bin/sh\ntouch "%s/installed"\n' "$TMP_ROOT" > "$src/install.sh"; chmod +x "$src/install.sh"
   fake_cmd "$bin" gh "case \"\$1 \$2\" in 'auth status') exit 0 ;; 'repo clone') cp -R '$src' \"\$4\" ;; esac"
+  fake_cmd "$bin" brew 'exit 0'   # keeps have_brew from putting the real /opt/homebrew/bin first
   /bin/rm -f "$TMP_ROOT/installed"
   PATH="$bin:/usr/bin:/bin"
   ( export DOTFILES_PRIVATE_REPO="me/private"; source_installer "$ROOT/install/88-private.sh" ) > "$TMP_ROOT/p.out" 2>&1
@@ -572,6 +578,21 @@ test_cli_tools_links_unlinked_tlrc() {
   assert_contains "$(cat "$TMP_ROOT/brew-calls")" "link tlrc"
 }
 
+test_1password_configured_but_locked_is_left_alone() {
+  local bin; bin="$(fake_bin)"
+  fake_cmd "$bin" brew 'exit 0'
+  # Session lapsed (whoami fails) but the account is set up in the CLI.
+  fake_cmd "$bin" op 'case "$1 $2" in "whoami "*) exit 1 ;; "account list") echo "[{\"url\":\"example.1password.com\"}]" ;; esac'
+  fake_cmd "$bin" open "touch '$TMP_ROOT/opened'"
+  /bin/rm -f "$TMP_ROOT/opened"
+  PATH="$bin:/usr/bin:/bin:/opt/homebrew/bin"
+  export DOTFILES_OP_ACCOUNT="example.1password.com"
+  ( source_installer "$ROOT/install/03-1password.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) > "$TMP_ROOT/op2.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/op2.out")"
+  [[ ! -f "$TMP_ROOT/opened" ]] || fail "opened 1Password although it's already set up"
+  assert_eq "$(grep -c 'NOTES:$' "$TMP_ROOT/op2.out")" "1" "no note expected: $(tail -2 "$TMP_ROOT/op2.out")"
+}
+
 # ── preflight ───────────────────────────────────────────────────────────
 
 load_preflight() {
@@ -609,6 +630,21 @@ test_preflight_asks_everything_up_front() {
   assert_eq "$SETUP_APPSTORE_SIGNED_IN" "1"
 }
 
+test_preflight_works_without_git() {
+  # On a fresh Mac /usr/bin/git is a stub that pops a dialog and exits 1.
+  load_preflight
+  local bin; bin="$(fake_bin)"
+  fake_cmd "$bin" git "touch '$TMP_ROOT/git-called'; exit 1"
+  /bin/rm -f "$TMP_ROOT/git-called"
+  PATH="$bin:/usr/bin:/bin"
+  DOTFILES_INTERACTIVE=1 preflight_run > "$TMP_ROOT/pf.out" 2>&1 \
+    < <(printf 'Jane Doe\njane@example.com\n\n\n\n\nn\n')
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/pf.out")"
+  [[ ! -f "$TMP_ROOT/git-called" ]] || fail "preflight ran git before the Command Line Tools exist"
+  assert_contains "$(cat "$HOME/.gitconfig.local")" "name = Jane Doe"
+  assert_contains "$(cat "$HOME/.gitconfig.local")" "email = jane@example.com"
+}
+
 test_preflight_skips_what_exists() {
   load_preflight
   printf '[user]\n    name = X\n' > "$HOME/.gitconfig.local"
@@ -626,6 +662,60 @@ test_git_config_never_prompts() {
   ( source_installer "$ROOT/install/43-git-config.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) < /dev/null > "$TMP_ROOT/git.out" 2>&1
   assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/git.out")"
   assert_contains "$(cat "$TMP_ROOT/git.out")" "gitconfig.local"
+}
+
+test_installers_find_brew_without_path() {
+  [[ -x /opt/homebrew/bin/brew ]] || { echo "    skip: no /opt/homebrew/bin/brew"; return 0; }
+  /opt/homebrew/bin/brew list --formula jq >/dev/null 2>&1 || { echo "    skip: jq not installed"; return 0; }
+  PATH="/usr/bin:/bin"; unset HOMEBREW_PREFIX
+  ( export DRY_RUN=1; source_installer "$ROOT/install/05-misc-deps.sh" ) > "$TMP_ROOT/nb.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/nb.out")"
+  if grep -q 'would install formula jq' "$TMP_ROOT/nb.out"; then fail "treated installed jq as missing (brew not on PATH)"; fi
+}
+
+test_vendor_installer_hang_becomes_note() {
+  local bin; bin="$(fake_bin)"
+  fake_cmd "$bin" brew 'exit 0'
+  fake_cmd "$bin" curl 'sleep 30'
+  PATH="$bin:/usr/bin:/bin"
+  local start=$SECONDS
+  ( export DOTFILES_VENDOR_TIMEOUT=2; source_installer "$ROOT/install/75-dev-ides.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) > "$TMP_ROOT/v.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/v.out")"
+  (( SECONDS - start <= 20 )) || fail "took $((SECONDS - start))s"
+  assert_contains "$(cat "$TMP_ROOT/v.out")" "installer claude-code failed or timed out"
+  assert_contains "$(cat "$TMP_ROOT/v.out")" "installer codex failed or timed out"
+}
+
+test_tap_failure_becomes_note() {
+  local bin; bin="$(fake_bin)"
+  fake_cmd "$bin" brew 'case "$1" in tap-info) echo "me/tap: Not installed" ;; tap) exit 1 ;; *) exit 0 ;; esac'
+  PATH="$bin:/usr/bin:/bin"
+  load_libs
+  brew_tap_trusted me/tap
+  assert_eq "$?" "0"
+  assert_contains "${_UI_DEFERRED_NOTES[*]:-}" "me/tap"
+}
+
+test_dock_runs_after_apps_are_installed() {
+  local order; order="$(cd "$ROOT" && ./setup.sh --list | tr '\n' ' ')"
+  [[ "$order" =~ browsers.*[0-9]-dock\  ]] || fail "the Dock is built before Chrome is installed: $order"
+}
+
+test_zshrc_last_line_leaves_success_status() {
+  local rc
+  HOME="$TMP_ROOT/empty-home.$RANDOM" zsh -f -c "$(tail -1 "$ROOT/dotfiles/zsh/zshrc")"; rc=$?
+  assert_eq "$rc" "0" "a new shell would start with exit status $rc"
+}
+
+test_private_install_failure_becomes_note() {
+  local bin; bin="$(fake_bin)"
+  local src="$TMP_ROOT/private-fail.$RANDOM"; mkdir -p "$src/.git"
+  printf '#!/bin/sh\nexit 3\n' > "$src/install.sh"; chmod +x "$src/install.sh"
+  PATH="$bin:/usr/bin:/bin"
+  ( export DOTFILES_PRIVATE_REPO="me/private" DOTFILES_PRIVATE_DIR="$src"
+    source_installer "$ROOT/install/88-private.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) > "$TMP_ROOT/pf2.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/pf2.out")"
+  assert_contains "$(cat "$TMP_ROOT/pf2.out")" "./setup.sh private"
 }
 
 # ── runner ──────────────────────────────────────────────────────────────

@@ -36,6 +36,9 @@ fi
 if dry_run; then
   DRY_RUN=1 "${PRIVATE_DIR}/install.sh"  # dry-run: safe (install.sh honors DRY_RUN)
 else
-  run "${PRIVATE_DIR}/install.sh"
+  if ! run "${PRIVATE_DIR}/install.sh"; then
+    install_failed restore "${DOTFILES_PRIVATE_REPO}" "./setup.sh private"
+    return 0
+  fi
 fi
 log "✓ Personal state restored"

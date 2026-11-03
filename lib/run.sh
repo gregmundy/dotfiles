@@ -47,6 +47,23 @@ run_timeout() {
   ' "$secs" "$@"
 }
 
+# Run a vendor's `curl ... | sh` installer with a time limit; a failure or hang
+# becomes a note instead of stopping setup.
+#   vendor_install NAME 'SHELL COMMAND'
+vendor_install() {
+  local name="$1" cmd="$2"
+  if dry_run; then
+    ui_plan "install $name (vendor installer)"
+    return 0
+  fi
+  ui_step "Installing $name..."
+  if run_timeout "${DOTFILES_VENDOR_TIMEOUT:-900}" bash -c "$cmd"; then
+    ui_success "$name"
+  else
+    install_failed installer "$name" "./setup.sh (or: $cmd)"
+  fi
+}
+
 # Kill a process and everything it started, children first (so nothing is
 # orphaned to launchd and left running).
 #   kill_tree PID

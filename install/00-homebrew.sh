@@ -13,5 +13,7 @@ brew_ensure
 # One explicit update here. setup.sh exports HOMEBREW_NO_AUTO_UPDATE=1 so the
 # individual installs below don't each re-run it (and don't stall on it).
 log "Updating Homebrew..."
-run brew update
+if ! run run_timeout 900 brew update; then
+  install_failed update "brew update" "brew update (installs still use the current formulae)"
+fi
 log "✓ Homebrew ready"

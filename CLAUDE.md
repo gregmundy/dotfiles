@@ -85,10 +85,10 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/bootstrap.sh"
 
 Scripts are prefixed with numbers to control execution order:
 - 00-09: Bootstrap (Homebrew, 1Password, build dependencies, CLI tools)
-- 10-19: System config (macOS defaults, Dock, directories, editorconfig)
+- 10-19: System config (macOS defaults, directories, editorconfig)
 - 30-39: Terminal & shell (Ghostty, tmux, zsh, direnv)
 - 40-49: Git config, SSH, networking/VPN
-- 50-59: Browsers (and Chrome policies)
+- 50-59: Browsers (and Chrome policies), then the Dock (55, after the apps it pins are installed)
 - 60-69: Productivity (apps, CAD/3D, AI tools)
 - 70-79: Dev tools (Docker, IDEs, API tools, Claude Code/Codex config, database clients)
 - 80-89: Mobile development, Unity (86), private repo (88)

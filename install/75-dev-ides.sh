@@ -15,8 +15,7 @@ brew_install_cask cursor-cli
 if command -v claude >/dev/null 2>&1 || [[ -x "${HOME}/.local/bin/claude" ]]; then
   ui_skip "claude-code"
 else
-  ui_spin_download "Installing claude-code..." bash -c 'curl -fsSL https://claude.ai/install.sh | bash'
-  ui_success "claude-code"
+  vendor_install claude-code 'curl -fsSL https://claude.ai/install.sh | bash'
 fi
 
 # Codex CLI via OpenAI's standalone installer (self-updates with `codex update`).
@@ -25,8 +24,7 @@ fi
 if command -v codex >/dev/null 2>&1 || [[ -x "${HOME}/.local/bin/codex" ]]; then
   ui_skip "codex"
 else
-  ui_spin_download "Installing codex..." bash -c 'curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh'
-  ui_success "codex"
+  vendor_install codex 'curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh'
 fi
 
 brew_install_formula opencode

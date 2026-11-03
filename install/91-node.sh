@@ -26,8 +26,10 @@ if [[ ! -d "${NVM_DIR}" ]]; then
     return 1
   fi
   log "Installing nvm ${NVM_LATEST}..."
-  install_nvm() { curl -o- "https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_LATEST}/install.sh" | bash; }
-  run install_nvm
+  if ! run run_timeout "${DOTFILES_VENDOR_TIMEOUT:-900}" bash -c "curl -fsSL 'https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_LATEST}/install.sh' | bash"; then
+    install_failed installer "nvm ${NVM_LATEST}" "./setup.sh node"
+    return 0
+  fi
   log "✓ nvm ${NVM_LATEST} installed"
 else
   log "✓ nvm already installed"

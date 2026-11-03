@@ -161,7 +161,10 @@ brew_tap_trusted() {
       return 0
     fi
     ui_step "Tapping $tap..."
-    brew tap "$tap"
+    if ! run_timeout 600 brew tap "$tap"; then
+      install_failed tap "$tap" "brew tap $tap"
+      return 0
+    fi
     info="$(brew tap-info "$tap" 2>&1 || true)"
   fi
   if [[ $'\n'"$info"$'\n' == *$'\nTrusted\n'* ]]; then

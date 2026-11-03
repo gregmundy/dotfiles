@@ -157,7 +157,7 @@ Add these to `10-ui-defaults.sh` with `defaults_write`, or to a nearby installer
 
 Notes for the builder:
 - **These apply as "recommended," not enforced,** because the Mac isn't managed by a device-management system. That's acceptable: they're defaults Greg wants, not locks. Verify both appear in `chrome://policy` after setup.
-- **Company-managed profiles may override them.** That applies to the hcsciences.com and meetsteve.ai profiles. If one does, note it in the checklist; don't work around it.
+- **Company-managed profiles may override them.** That applies to the work-account profiles. If one does, note it in the checklist; don't work around it.
 - **Leave profile creation enabled.** Greg's company Google accounts need their own profiles.
 - **The uninstaller's settings tier** greps only `10-ui-defaults.sh`. Either apply these from there (after a check that Chrome is installed), or extend the uninstaller's grep to include `50-browsers.sh`. Builder's choice.
 
@@ -184,7 +184,7 @@ Notes for the builder:
 
 ### F. Secrets
 
-1. **Project `.env` files.** Six files that git ignores exist today (hcsciences.com, smsstories, printforge, cirrus, gregmundy.com, elevated-u-prototype). Their values move into 1Password, and each project gets an `.envrc` that direnv runs on `cd`, loading the values with `op`. direnv is already installed. Builder's choices: whether the `.envrc` itself is committed to each project (it holds only 1Password references, no values), and the naming scheme for items. Migrating each project is part of this work, but the pattern matters more than finishing all six in one go.
+1. **Project `.env` files.** Six files that git ignores exist today, across six projects. Their values move into 1Password, and each project gets an `.envrc` that direnv runs on `cd`, loading the values with `op`. direnv is already installed. Builder's choices: whether the `.envrc` itself is committed to each project (it holds only 1Password references, no values), and the naming scheme for items. Migrating each project is part of this work, but the pattern matters more than finishing all six in one go.
 2. **App Store Connect API key** (`~/.appstoreconnect/private_keys/*.p8`). It moves into 1Password, and a small command in the private repo writes it back to disk on demand for local builds.
 3. **Apple signing certificate:** it's in the login keychain and already stored in 1Password. Re-importing it after a wipe goes on the checklist.
 4. **`_private` 1Password export:** a manual step for Greg. It's listed on the checklist so the pre-wipe check stops flagging it.

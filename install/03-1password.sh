@@ -13,8 +13,8 @@ brew_install_cask 1password
 brew_install_cask 1password-cli
 
 
-if op_ready; then
-  log "✓ 1Password CLI already signed in"
+if op_ready || op_account_configured; then
+  log "✓ 1Password CLI already set up"
 elif dry_run; then
   ui_plan "open 1Password for sign-in (setup continues without waiting)"
 else

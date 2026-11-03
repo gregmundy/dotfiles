@@ -10,6 +10,16 @@ op_ready() {
   op whoami --account "${DOTFILES_OP_ACCOUNT}" >/dev/null 2>&1
 }
 
+# True when the CLI already knows DOTFILES_OP_ACCOUNT (works while 1Password
+# is locked, unlike `op whoami`, which fails after an idle timeout).
+op_account_configured() {
+  [[ -n "${DOTFILES_OP_ACCOUNT:-}" ]] || return 1
+  command -v op >/dev/null 2>&1 || return 1
+  local accounts
+  accounts="$(op account list --format json 2>/dev/null || true)"
+  [[ "$accounts" == *"\"${DOTFILES_OP_ACCOUNT}\""* || "$accounts" == *"\"https://${DOTFILES_OP_ACCOUNT}"* ]]
+}
+
 # Export XCODES_USERNAME / XCODES_PASSWORD from the 1Password item named by
 # DOTFILES_APPLE_ID_ITEM (fields "username" and "password"). Returns 1 when
 # 1Password isn't ready or either value is empty.
