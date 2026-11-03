@@ -38,8 +38,8 @@ brew_install_formula lazydocker
 # Smarter cd with frecency
 brew_install_formula zoxide
 
-# Simplified man pages
-brew_install_formula tldr
+# Simplified man pages (tlrc is the official tldr client; Homebrew disabled `tldr` in 2025)
+brew_install_formula tlrc
 
 # HTTP client
 brew_install_formula httpie

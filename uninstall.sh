@@ -164,7 +164,10 @@ tier_configs() {
   remove_tree "${HOME}/.local/bin/codex"
   remove_tree "${HOME}/.codex/packages"
 
-  # Docker login item.
+  # Docker login: the LaunchAgent setup deploys now, and the System Events
+  # login item older setups added.
+  [[ -f "${HOME}/Library/LaunchAgents/dotfiles.docker-desktop.plist" ]] \
+    && trash_path "${HOME}/Library/LaunchAgents/dotfiles.docker-desktop.plist"
   if osascript -e 'tell application "System Events" to get name of every login item' 2>/dev/null | grep -qw Docker; then
     remove_docker_login_item() { osascript -e 'tell application "System Events" to delete login item "Docker"' >/dev/null; }  # dry-run: safe (called via run)
     run remove_docker_login_item

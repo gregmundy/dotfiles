@@ -15,15 +15,12 @@ else
   log "✓ Docker Desktop already running"
 fi
 
-# Start on login. Query first so re-runs and dry runs are quiet.
-add_docker_login_item() {
-  osascript -e 'tell application "System Events" to make login item at end with properties {path:"/Applications/Docker.app", hidden:true}' >/dev/null  # dry-run: safe (called via run)
-}
-if osascript -e 'tell application "System Events" to get name of every login item' 2>/dev/null | grep -qw Docker; then
-  log "✓ Docker already starts on login"
-else
-  log "Ensuring Docker starts on login..."
-  run add_docker_login_item
-fi
+# Start on login with a LaunchAgent. A System Events login item needs an
+# Automation permission click, which hangs an unattended run; a LaunchAgent in
+# ~/Library/LaunchAgents needs no permission (macOS only shows a
+# "background item added" notice). It takes effect at the next login.
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+deploy_file "${REPO_ROOT}/dotfiles/launchagents/dotfiles.docker-desktop.plist" \
+  "${HOME}/Library/LaunchAgents/dotfiles.docker-desktop.plist"
 
 log "✓ Docker Desktop installed and configured"

@@ -30,9 +30,13 @@ fi
 if [[ -f "${SRC_EXTS}" && -n "${CODE_BIN}" ]]; then
   log "Installing VS Code extensions..."
 
+  # The `code` CLI can hang right after a fresh install (seen in a clean VM),
+  # so every call has a time limit. A timed-out listing means "assume none".
+  VSCODE_TIMEOUT="${DOTFILES_VSCODE_TIMEOUT:-120}"
+
   # Query the installed set once — `code --install-extension` is slow enough
   # that per-extension probing noticeably drags out setup.
-  INSTALLED_EXTS="$("${CODE_BIN}" --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)"
+  INSTALLED_EXTS="$(run_timeout "${VSCODE_TIMEOUT}" "${CODE_BIN}" --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)"
 
   while IFS= read -r ext || [[ -n "${ext}" ]]; do
     # Strip comments and surrounding whitespace; skip blanks.
@@ -43,8 +47,17 @@ if [[ -f "${SRC_EXTS}" && -n "${CODE_BIN}" ]]; then
     if grep -qxF "$(echo "${ext}" | tr '[:upper:]' '[:lower:]')" <<< "${INSTALLED_EXTS}"; then
       ui_skip "${ext}"
     else
-      ui_spin "Installing ${ext}..." "${CODE_BIN}" --install-extension "${ext}" --force
-      ui_success "${ext}"
+      if dry_run; then
+        ui_plan "install VS Code extension ${ext}"
+      else
+        # No gum spinner: gum can't exec the run_timeout shell function.
+        ui_step "Installing ${ext}..."
+        if run_timeout "${VSCODE_TIMEOUT}" "${CODE_BIN}" --install-extension "${ext}" --force >/dev/null 2>&1; then  # dry-run: safe (dry run handled above)
+          ui_success "${ext}"
+        else
+          install_failed vscode-extension "${ext}" "./setup.sh vscode"
+        fi
+      fi
     fi
   done < "${SRC_EXTS}"
 

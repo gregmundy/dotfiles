@@ -77,17 +77,25 @@ log "✓ Latest stable Erlang: ${LATEST_ERLANG}"
 log "✓ Latest stable Elixir: ${LATEST_ELIXIR}"
 
 log "Installing Erlang (if needed)..."
+# Homebrew's `openssl` now means OpenSSL 4, but Erlang builds against
+# OpenSSL 3; and the asdf-erlang plugin enables ODBC even when unixodbc is
+# missing. Both broke the build on a fresh Mac. Respect a user override.
+if [[ -z "${KERL_CONFIGURE_OPTIONS:-}" ]]; then
+  export KERL_CONFIGURE_OPTIONS="--with-ssl=$(brew --prefix openssl@3) --without-odbc"
+fi
 if asdf list erlang 2>/dev/null | grep -Fq "${LATEST_ERLANG}"; then
   log "✓ Erlang already installed: ${LATEST_ERLANG}"
-else
-  run asdf install erlang "${LATEST_ERLANG}"
+elif ! run asdf install erlang "${LATEST_ERLANG}"; then
+  install_failed runtime "erlang ${LATEST_ERLANG}" "./setup.sh elixir"
+  return 0
 fi
 
 log "Installing Elixir (if needed)..."
 if asdf list elixir 2>/dev/null | grep -Fq "${LATEST_ELIXIR}"; then
   log "✓ Elixir already installed: ${LATEST_ELIXIR}"
-else
-  run asdf install elixir "${LATEST_ELIXIR}"
+elif ! run asdf install elixir "${LATEST_ELIXIR}"; then
+  install_failed runtime "elixir ${LATEST_ELIXIR}" "./setup.sh elixir"
+  return 0
 fi
 
 log "Setting global defaults..."

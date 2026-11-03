@@ -105,10 +105,32 @@ brew_ensure_clt() {
     ui_plan "install Xcode Command Line Tools"
     return 0
   fi
+  # Headless first: the marker file makes softwareupdate list the CLT package
+  # (the same trick Homebrew's installer uses), so no dialog needs a click.
+  ui_step "Installing Xcode Command Line Tools..."
+  local marker=/tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress label
+  touch "$marker"
+  label="$(softwareupdate -l 2>/dev/null \
+    | sed -n 's/^[[:space:]]*\* Label: \(Command Line Tools.*\)$/\1/p' \
+    | sort -V | tail -n 1)"
+  if [[ -n "$label" ]]; then
+    run_timeout 1800 sudo softwareupdate -i "$label" || true
+  fi
+  /bin/rm -f "$marker"
+  if xcode-select -p >/dev/null 2>&1; then
+    ui_success "Command Line Tools installed"
+    return 0
+  fi
+
+  # Fallback: the macOS dialog, with a time limit instead of waiting forever.
   ui_step "Installing Xcode Command Line Tools (approve the macOS dialog)..."
   xcode-select --install >/dev/null 2>&1 || true
   local waited=0
   until xcode-select -p >/dev/null 2>&1; do
+    if (( waited >= 1800 )); then
+      ui_error "Command Line Tools not installed after 30 minutes. Run 'xcode-select --install', then re-run setup."
+      return 1
+    fi
     sleep 10
     waited=$(( waited + 10 ))
     if (( waited % 60 == 0 )); then

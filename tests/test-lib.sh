@@ -103,6 +103,98 @@ test_have_brew_without_path() {
   command -v brew >/dev/null || fail "brew not on PATH after have_brew"
 }
 
+# ── Command Line Tools ──────────────────────────────────────────────────
+
+test_clt_headless_install() {
+  local bin state; bin="$(fake_bin)"; state="$TMP_ROOT/clt.$RANDOM"
+  mkdir -p "$state"
+  # xcode-select -p succeeds only after softwareupdate -i has "installed" CLT.
+  fake_cmd "$bin" xcode-select "case \"\$1\" in -p) [ -f '$state/installed' ] && echo '$state' && exit 0; exit 2 ;; --install) touch '$state/dialog'; exit 0 ;; esac"
+  mkdir -p "$state/usr/bin"
+  fake_cmd "$bin" softwareupdate "case \"\$1\" in
+    -l) printf '* Label: Command Line Tools for Xcode 26.4-26.4\n\tTitle: x\n* Label: Command Line Tools for Xcode 27.2-27.2\n\tTitle: y\n' ;;
+    -i) echo \"\$2\" > '$state/label'; touch '$state/installed' ;;
+  esac"
+  fake_cmd "$bin" sudo 'exec "$@"'
+  PATH="$bin:/usr/bin:/bin"
+  load_libs
+  brew_ensure_clt
+  assert_eq "$?" "0"
+  assert_eq "$(cat "$state/label" 2>/dev/null)" "Command Line Tools for Xcode 27.2-27.2" "installs newest label"
+  [[ ! -f "$state/dialog" ]] || fail "fell back to the GUI dialog"
+}
+
+# ── Xcode selection ─────────────────────────────────────────────────────
+
+test_xcode_newest_app() {
+  load_libs
+  local dir="$TMP_ROOT/apps.$RANDOM"
+  mkdir -p "$dir"
+  fake_xcode "$dir" Xcode.app 27.2
+  fake_xcode "$dir" Xcode-27.1.0-Release.Candidate.app 27.1
+  fake_xcode "$dir" Xcode-26.4.1.app 26.4.1
+  assert_eq "$(xcode_newest_app "$dir")" "$dir/Xcode.app" "27.2 beats 27.1 and 26.4.1"
+  fake_xcode "$dir" Xcode-28.0.app 28.0
+  assert_eq "$(xcode_newest_app "$dir")" "$dir/Xcode-28.0.app" "28.0 beats 27.2"
+  local empty="$TMP_ROOT/empty.$RANDOM"; mkdir -p "$empty"
+  assert_eq "$(xcode_newest_app "$empty")" "" "no Xcode prints nothing"
+}
+
+# ── installers ──────────────────────────────────────────────────────────
+
+# Source an installer the way setup.sh does (errexit on), in a sandboxed HOME.
+source_installer() { # source_installer FILE
+  export HOME="$TMP_ROOT/home.$RANDOM"; mkdir -p "$HOME"
+  set -e
+  # shellcheck source=/dev/null
+  source "$1"
+}
+
+test_vscode_extension_hang_becomes_note() {
+  local bin; bin="$(fake_bin)"
+  fake_cmd "$bin" code 'sleep 30'
+  PATH="$bin:/usr/bin:/bin"
+  export DOTFILES_VSCODE_TIMEOUT=1
+  local start=$SECONDS
+  ( source_installer "$ROOT/install/76-vscode-config.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) > "$TMP_ROOT/vscode.out" 2>&1
+  local rc=$?
+  assert_eq "$rc" "0" "installer must not abort: $(tail -3 "$TMP_ROOT/vscode.out")"
+  (( SECONDS - start <= 90 )) || fail "took $((SECONDS - start))s"
+  assert_contains "$(cat "$TMP_ROOT/vscode.out")" "vscode-extension"
+}
+
+test_docker_login_without_applescript() {
+  local bin; bin="$(fake_bin)"
+  fake_cmd "$bin" brew 'exit 0'            # cask already installed
+  fake_cmd "$bin" pgrep 'exit 0'           # Docker already running
+  fake_cmd "$bin" osascript "touch '$TMP_ROOT/osascript-called'; sleep 30"
+  PATH="$bin:/usr/bin:/bin"
+  ( source_installer "$ROOT/install/70-docker.sh"; ls "$HOME/Library/LaunchAgents" ) > "$TMP_ROOT/docker.out" 2>&1 &
+  local pid=$! waited=0
+  while kill -0 $pid 2>/dev/null && (( waited < 20 )); do sleep 1; waited=$((waited + 1)); done
+  kill $pid 2>/dev/null
+  [[ ! -f "$TMP_ROOT/osascript-called" ]] || fail "used AppleScript (needs a permission click)"
+  assert_contains "$(cat "$TMP_ROOT/docker.out")" "dotfiles.docker-desktop.plist"
+}
+
+test_erlang_build_uses_openssl3_and_failure_is_note() {
+  local bin; bin="$(fake_bin)"
+  fake_cmd "$bin" brew 'case "$1" in --prefix) echo "/fake/opt/$2" ;; *) exit 0 ;; esac'
+  fake_cmd "$bin" asdf "case \"\$1 \$2\" in
+    'plugin list') printf 'erlang\nelixir\n' ;;
+    'list all') if [ \"\$3\" = erlang ]; then echo 29.1.2; else echo 1.20.0-otp-29; fi ;;
+    'install erlang') echo \"\$KERL_CONFIGURE_OPTIONS\" > '$TMP_ROOT/kerl-opts'; exit 1 ;;
+    *) exit 0 ;;
+  esac"
+  PATH="$bin:/usr/bin:/bin"
+  unset KERL_CONFIGURE_OPTIONS
+  ( source_installer "$ROOT/install/90-elixir.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) > "$TMP_ROOT/elixir.out" 2>&1
+  assert_eq "$?" "0" "installer must not abort: $(tail -3 "$TMP_ROOT/elixir.out")"
+  assert_contains "$(cat "$TMP_ROOT/kerl-opts" 2>/dev/null)" "--with-ssl=/fake/opt/openssl@3"
+  assert_contains "$(cat "$TMP_ROOT/kerl-opts" 2>/dev/null)" "--without-odbc"
+  assert_contains "$(cat "$TMP_ROOT/elixir.out")" "./setup.sh elixir"
+}
+
 # ── runner ──────────────────────────────────────────────────────────────
 
 FILTER="${1:-}"
