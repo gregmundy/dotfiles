@@ -1,7 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-have_brew() { command -v brew >/dev/null 2>&1; }
+# True when Homebrew is installed. A shell that never loaded `brew shellenv`
+# (ssh, launchd, a fresh Terminal before .zprofile exists) has no brew on PATH
+# even though it is installed, so look in the standard prefixes and load it.
+have_brew() {
+  command -v brew >/dev/null 2>&1 && return 0
+  local b
+  for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+    if [[ -x "$b" ]]; then
+      eval "$("$b" shellenv)"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Time limits for installs (seconds). A hung installer becomes a note in the
+# end-of-run summary instead of stalling everything after it.
+DOTFILES_FORMULA_TIMEOUT="${DOTFILES_FORMULA_TIMEOUT:-900}"
+DOTFILES_CASK_TIMEOUT="${DOTFILES_CASK_TIMEOUT:-1800}"
 
 brew_ensure() {
   if have_brew; then
@@ -49,11 +67,10 @@ brew_ensure() {
 brew_has_formula() { brew list --formula "$1" >/dev/null 2>&1; }
 brew_has_cask()    { brew list --cask "$1" >/dev/null 2>&1; }
 
-# Formulas install under a quiet spinner. This is safe only because nothing
-# can prompt any more: setup.sh exports HOMEBREW_NO_ASK=1 (no dependency
-# confirmation), 00-homebrew.sh ensures the Command Line Tools and runs the
-# one-time `brew update`. ui_spin passes --show-error, so a failed install
-# still prints brew's output.
+# Formulas install quietly: nothing can prompt (setup.sh exports
+# HOMEBREW_NO_ASK=1, 00-homebrew.sh ensures the Command Line Tools and runs the
+# one-time `brew update`), so brew's output is held back and shown only when
+# the install fails. A failure or timeout becomes a note; the run continues.
 brew_install_formula() {
   local name="$1"
   if brew_has_formula "$name"; then
@@ -61,8 +78,16 @@ brew_install_formula() {
   elif [[ "${DRY_RUN:-0}" == "1" ]]; then
     ui_plan "install formula $name"
   else
-    ui_spin "Installing $name..." brew install "$name"
-    ui_success "$name"
+    ui_step "Installing $name..."
+    local log
+    log="$(mktemp)"
+    if run_timeout "$DOTFILES_FORMULA_TIMEOUT" brew install "$name" >"$log" 2>&1; then
+      ui_success "$name"
+    else
+      tail -20 "$log"
+      install_failed formula "$name" "brew install $name"
+    fi
+    /bin/rm -f "$log"
   fi
 }
 
@@ -141,16 +166,16 @@ brew_install_cask() {
     # shown if the retry fails too.
     local adopt_log
     adopt_log="$(mktemp)"
-    if brew install --cask --adopt "$name" >"$adopt_log" 2>&1; then
+    if run_timeout "$DOTFILES_CASK_TIMEOUT" brew install --cask --adopt "$name" >"$adopt_log" 2>&1; then
       ui_success "$name"
-    elif grep -q "existing App is different" "$adopt_log" && brew install --cask --force "$name"; then
+    elif grep -q "existing App is different" "$adopt_log" \
+      && run_timeout "$DOTFILES_CASK_TIMEOUT" brew install --cask --force "$name"; then
       ui_success "$name (existing copy was a different version; replaced with the cask version)"
     else
-      # One GUI app failing must not abort the whole run.
-      cat "$adopt_log"
-      ui_error "$name failed to install — see output above"
-      ui_defer_note "Cask $name failed to install. Fix the cause and re-run the installer that declares it."
+      # One GUI app failing or hanging must not abort the whole run.
+      tail -20 "$adopt_log"
+      install_failed cask "$name" "brew install --cask $name"
     fi
-    rm -f "$adopt_log"
+    /bin/rm -f "$adopt_log"
   fi
 }

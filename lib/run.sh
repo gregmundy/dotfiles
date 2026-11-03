@@ -14,6 +14,49 @@ set -euo pipefail
 
 dry_run() { [[ "${DRY_RUN:-0}" == "1" ]]; }
 
+# Run a command with a time limit. macOS has no `timeout`, so a tiny perl
+# supervisor forks the command, and on expiry kills it and every process it
+# started (TERM, then KILL), then exits 124. The child stays in the terminal's
+# foreground process group so sudo and 2FA prompts still work.
+# Commands only: a shell function can't be exec'd (wrap it in `bash -c`).
+#   run_timeout SECONDS CMD...   -> CMD's exit status, or 124 on timeout
+run_timeout() {
+  local secs="$1"; shift
+  perl -e '
+    my $secs = shift;
+    my $pid = fork();
+    die "fork failed\n" unless defined $pid;
+    if ($pid == 0) { exec @ARGV or exit 127; }
+    sub descendants {
+      my %kids; my @all; my @queue = ($_[0]);
+      for (`ps -A -o pid= -o ppid=`) { my ($p, $pp) = split; push @{$kids{$pp}}, $p; }
+      while (@queue) { my $p = shift @queue; for my $k (@{$kids{$p} || []}) { push @all, $k; push @queue, $k; } }
+      return @all;
+    }
+    $SIG{ALRM} = sub {
+      my @victims = ($pid, descendants($pid));
+      kill "TERM", @victims; sleep 2; kill "KILL", @victims, descendants($pid);
+      waitpid($pid, 0);
+      exit 124;
+    };
+    alarm $secs;
+    waitpid($pid, 0);
+    my $st = $?;
+    alarm 0;
+    exit($st & 127 ? 128 + ($st & 127) : $st >> 8);
+  ' "$secs" "$@"
+}
+
+# Record a failed or timed-out install without stopping the run: an error
+# line now, and a note in the end-of-run summary with the command to retry.
+#   install_failed KIND NAME RETRY_HINT
+install_failed() {
+  local kind="$1" name="$2" hint="$3"
+  ui_error "$kind $name failed or timed out"
+  ui_defer_note "$kind $name failed or timed out — retry: $hint"
+  return 0
+}
+
 # "$HOME/x" -> "~/x" for messages. Uses a variable for the tilde because
 # bash 3.2 keeps the backslash when the replacement is an escaped tilde.
 pretty_path() { local t='~'; printf '%s' "${1/#"$HOME"/$t}"; }
