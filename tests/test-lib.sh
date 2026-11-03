@@ -146,7 +146,7 @@ test_xcode_newest_app() {
 
 # Source an installer the way setup.sh does (errexit on), in a sandboxed HOME.
 source_installer() { # source_installer FILE
-  export HOME="$TMP_ROOT/home.$RANDOM"; mkdir -p "$HOME"
+  export HOME="${TEST_HOME:-$TMP_ROOT/home.$RANDOM}"; mkdir -p "$HOME"
   set -e
   # shellcheck source=/dev/null
   source "$1"
@@ -309,6 +309,35 @@ test_unity_editor_already_installed_is_skipped() {
   ( source_installer "$ROOT/install/86-unity.sh" ) > "$TMP_ROOT/u.out" 2>&1
   assert_eq "$?" "0"
   [[ ! -f "$TMP_ROOT/hub-called" ]] || fail "reinstalled an installed editor"
+}
+
+dock_fakes() { # dock_fakes BIN LIST_OUTPUT
+  /bin/rm -f "$TMP_ROOT/dockutil-calls"
+  printf '%s' "$2" > "$TMP_ROOT/dock-list"
+  fake_cmd "$1" dockutil "echo \"\$*\" >> '$TMP_ROOT/dockutil-calls'; [ \"\$1\" = --list ] && cat '$TMP_ROOT/dock-list'; exit 0"
+  fake_cmd "$1" brew 'exit 0'
+  fake_cmd "$1" killall 'exit 0'
+}
+
+test_dock_unchanged_when_it_matches() {
+  local bin; bin="$(fake_bin)"
+  dock_fakes "$bin" "$(printf 'Google Chrome\tfile:///Applications/Google%%20Chrome.app/\tpersistentApps\tx\tcom.google.Chrome\nDownloads\tfile://%s/Downloads/\tpersistentOthers\tx\t\n' "$TMP_ROOT/home.fixed")"
+  PATH="$bin:/usr/bin:/bin"
+  ( TEST_HOME="$TMP_ROOT/home.fixed" source_installer "$ROOT/install/11-dock.sh" ) > "$TMP_ROOT/d.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/d.out")"
+  assert_eq "$(grep -cv '^--list' "$TMP_ROOT/dockutil-calls")" "0" "only --list expected: $(cat "$TMP_ROOT/dockutil-calls")"
+}
+
+test_dock_rebuilt_when_it_differs() {
+  local bin; bin="$(fake_bin)"
+  dock_fakes "$bin" "$(printf 'Safari\tfile:///Applications/Safari.app/\tpersistentApps\tx\tcom.apple.Safari\n')"
+  PATH="$bin:/usr/bin:/bin"
+  ( source_installer "$ROOT/install/11-dock.sh" ) > "$TMP_ROOT/d.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/d.out")"
+  local calls; calls="$(cat "$TMP_ROOT/dockutil-calls")"
+  assert_contains "$calls" "--remove all --no-restart"
+  assert_contains "$calls" "--add /Applications/Google Chrome.app --no-restart"
+  assert_contains "$calls" "/Downloads --view fan --display stack --sort dateadded --no-restart"
 }
 
 # ── preflight ───────────────────────────────────────────────────────────

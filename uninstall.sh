@@ -113,7 +113,7 @@ while IFS= read -r x; do FORMULAE+=("$x"); done < <(grep -hoE 'brew_install_form
 while IFS= read -r x; do CASKS+=("$x");    done < <(grep -hoE 'brew_install_cask[[:space:]]+[^[:space:]#]+'    "${ROOT_DIR}"/install/*.sh | awk '{print $2}' | sort -u)
 while IFS= read -r x; do TAPS+=("$x");     done < <(grep -hoE 'brew_tap_trusted[[:space:]]+[^[:space:]#]+'     "${ROOT_DIR}"/install/*.sh | awk '{print $2}' | sort -u)
 while IFS= read -r x; do MAS_IDS+=("$x");  done < <(grep -hoE 'mas_install_app[[:space:]]+[0-9]+'             "${ROOT_DIR}"/install/98-apple-apps.sh | awk '{print $2}' | sort -u)
-while IFS= read -r x; do DEFAULT_KEYS+=("$x"); done < <(grep -hE '^defaults_write[[:space:]]' "${ROOT_DIR}"/install/10-ui-defaults.sh | awk '{print $2 " " $3}')
+while IFS= read -r x; do DEFAULT_KEYS+=("$x"); done < <(grep -hE '^defaults_write[[:space:]]' "${ROOT_DIR}"/install/10-ui-defaults.sh "${ROOT_DIR}"/install/50-browsers.sh | awk '{print $2 " " $3}')
 
 have_brew() { command -v brew >/dev/null 2>&1; }
 

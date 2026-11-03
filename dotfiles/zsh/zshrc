@@ -19,3 +19,8 @@ source $ZSH/oh-my-zsh.sh
 # nvm is loaded by the OMZ nvm plugin above (it sources $NVM_DIR/nvm.sh
 # and its completion). Do not source nvm.sh here again — it doubles
 # shell startup time for no benefit.
+export NVM_DIR="$HOME/.nvm"
+
+# Unity's command-line tool adds itself to PATH through this file (written by
+# its installer). Only when present, so a fresh Mac doesn't error.
+[[ -f "$HOME/.unity/env" ]] && . "$HOME/.unity/env"
