@@ -195,7 +195,7 @@ Both use their vendors' own installers (not Homebrew or npm) and update themselv
 Node is managed by nvm with the default alias pinned to the installed LTS. If `node` ever resolves to `/opt/homebrew/bin/node` (a dependency of mongosh and opencode), re-run `./setup.sh node` to repin.
 
 ### Xcode and App Store apps
-Xcode installs last, through `xcodes`, at the latest release (add betas or RCs by hand with `xcodes install <version>`). The Apple ID comes from 1Password; if 1Password isn't ready, there's no terminal, or nobody enters the 2FA code within 10 minutes, it's skipped with a note (`./setup.sh xcode`). If Apple's sign-in keeps failing, download the `.xip` from developer.apple.com and run `xcodes install --path <file.xip>`. A deliberately selected Xcode (say an RC) stays selected. TestFlight and the Developer app come from the App Store via `mas`, only after you've confirmed you're signed in.
+Xcode installs last, through `xcodes`, at the latest release (add betas or RCs by hand with `xcodes install <version>`). The Apple ID comes from 1Password; if 1Password isn't ready, there's no terminal, or nobody enters the 2FA code within 10 minutes, it's skipped with a note (`./setup.sh xcode`). If Apple's sign-in keeps failing, download the `.xip` from developer.apple.com and run `xcodes install --path <file.xip>`. Setup always selects the newest installed Xcode (by version), so a newly installed or upgraded one becomes the active one. TestFlight and the Developer app come from the App Store via `mas`, only after you've confirmed you're signed in.
 
 ### Administrator password
 Setup asks for your password once at the start and keeps the sudo session alive for the run, so `xcode-select`, `mas`, and `.pkg` casks don't each stop to prompt.

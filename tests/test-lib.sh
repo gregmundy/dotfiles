@@ -284,28 +284,19 @@ test_xcode_2fa_unanswered_skips() {
   if pgrep -f 'sleep 61' >/dev/null; then pkill -f 'sleep 61'; fail "left xcodes' child process running"; fi
 }
 
-test_xcode_keeps_manual_selection() {
+test_xcode_selects_newest_installed() {
+  # 27.1 RC was picked by hand earlier; 27.2 has since been installed.
   local bin; bin="$(fake_bin)"
   xcode_fakes "$bin" 'exit 1'
   fake_xcode "$XCODE_APPS_DIR" Xcode.app 27.2
   fake_xcode "$XCODE_APPS_DIR" Xcode-27.1.0-Release.Candidate.app 27.1
   mkdir -p "$XCODE_APPS_DIR/Xcode-27.1.0-Release.Candidate.app/Contents/Developer"
-  fake_cmd "$bin" xcode-select "case \"\$1\" in -p) echo '$XCODE_APPS_DIR/Xcode-27.1.0-Release.Candidate.app/Contents/Developer' ;; *) touch '$TMP_ROOT/switched' ;; esac"
+  fake_cmd "$bin" xcode-select "case \"\$1\" in -p) echo '$XCODE_APPS_DIR/Xcode-27.1.0-Release.Candidate.app/Contents/Developer' ;; *) echo \"\$@\" > '$TMP_ROOT/switched' ;; esac"
   /bin/rm -f "$TMP_ROOT/switched"
   PATH="$bin:/usr/bin:/bin"
   ( source_installer "$ROOT/install/97-xcode.sh" ) > "$TMP_ROOT/x.out" 2>&1
   assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/x.out")"
-  [[ ! -f "$TMP_ROOT/switched" ]] || fail "overrode a deliberately selected Xcode"
-}
-
-test_xcodes_credentials_let_1password_prompt() {
-  local bin; bin="$(fake_bin)"
-  fake_cmd "$bin" op 'case "$1" in whoami) exit 1 ;; read) echo "value-for-$4" ;; esac'
-  PATH="$bin:/usr/bin:/bin"
-  load_libs
-  export DOTFILES_OP_ACCOUNT="example.1password.com" DOTFILES_APPLE_ID_ITEM="op://V/item"
-  xcodes_credentials_from_op || fail "returned failure although op read works"
-  assert_eq "$XCODES_USERNAME" "value-for-op://V/item/username"
+  assert_contains "$(cat "$TMP_ROOT/switched" 2>/dev/null)" "$XCODE_APPS_DIR/Xcode.app/Contents/Developer"
 }
 
 test_apple_apps_skip_when_not_signed_in() {

@@ -75,16 +75,13 @@ if [[ -z "${LATEST_APP}" ]]; then
   return 0
 fi
 
-# Select the newest Xcode only when one was just installed or nothing valid
-# is selected: a deliberately chosen Xcode (e.g. an RC for a new device) stays.
+# Always use the newest installed Xcode (by version): after installing or
+# upgrading one, that's the one Greg wants selected.
 DEV_DIR="${LATEST_APP}/Contents/Developer"
-CURRENT_DEV_DIR="$(xcode-select -p 2>/dev/null || true)"
-if [[ "$CURRENT_DEV_DIR" == "$DEV_DIR" ]]; then
+if [[ "$(xcode-select -p 2>/dev/null || true)" == "$DEV_DIR" ]]; then
   log "✓ Xcode already selected: $DEV_DIR"
-elif [[ "$XCODE_INSTALLED_NOW" == "0" && "$CURRENT_DEV_DIR" == */Xcode*.app/Contents/Developer && -d "$CURRENT_DEV_DIR" ]]; then
-  log "✓ Keeping the selected Xcode: ${CURRENT_DEV_DIR%/Contents/Developer} (newest installed is ${LATEST_APP})"
 else
-  log "Selecting: ${LATEST_APP}"
+  log "Selecting the newest Xcode: ${LATEST_APP}"
   run sudo xcode-select --switch "$DEV_DIR"
 fi
 
