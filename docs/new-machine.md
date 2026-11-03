@@ -33,7 +33,10 @@ almost everything; this is the part it can't do for you, in order.
    have 10 minutes). If you miss it, run `./setup.sh xcode` later.
 6. **Sign in to GitHub**: `gh auth login`, then `./setup.sh private` to
    restore Claude memory and personal settings from `dotfiles-private`.
-7. **Read the summary** at the end of setup: anything skipped is listed with
+7. **Open Unity Hub once** (accept the license, sign in), then
+   `./setup.sh unity` to install the Unity editor. Hub's headless installer
+   won't start until it has been opened.
+8. **Read the summary** at the end of setup: anything skipped is listed with
    the command to retry it.
 
 ## Sign-ins and settings no script can do

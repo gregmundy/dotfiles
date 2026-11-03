@@ -327,10 +327,25 @@ test_unity_editor_install_args_and_failure_note() {
   fake_cmd "$bin" unity-hub "echo \"\$@\" > '$TMP_ROOT/hub-args'; exit 1"
   PATH="$bin:/usr/bin:/bin"
   export UNITY_HUB_BIN="$bin/unity-hub" UNITY_EDITORS_DIR="$TMP_ROOT/editors.$RANDOM"
+  export UNITY_HUB_SUPPORT_DIR="$TMP_ROOT/hub-support"; mkdir -p "$UNITY_HUB_SUPPORT_DIR"
   ( source_installer "$ROOT/install/86-unity.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) > "$TMP_ROOT/u.out" 2>&1
   assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/u.out")"
   assert_eq "$(cat "$TMP_ROOT/hub-args" 2>/dev/null)" "-- --headless install --version 6000.6.2f1 --changeset 770e33f6875c --module ios --module webgl --module documentation"
   assert_contains "$(cat "$TMP_ROOT/u.out")" "./setup.sh unity"
+}
+
+test_unity_editor_skipped_until_hub_opened_once() {
+  local bin; bin="$(fake_bin)"
+  fake_cmd "$bin" brew 'exit 0'
+  fake_cmd "$bin" unity-hub "touch '$TMP_ROOT/hub-called2'; sleep 30"
+  /bin/rm -f "$TMP_ROOT/hub-called2"
+  PATH="$bin:/usr/bin:/bin"
+  export UNITY_HUB_BIN="$bin/unity-hub" UNITY_EDITORS_DIR="$TMP_ROOT/editors.$RANDOM"
+  export UNITY_HUB_SUPPORT_DIR="$TMP_ROOT/never-opened.$RANDOM"
+  ( source_installer "$ROOT/install/86-unity.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) > "$TMP_ROOT/u2.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/u2.out")"
+  [[ ! -f "$TMP_ROOT/hub-called2" ]] || fail "started a headless install that would stall until Hub is opened"
+  assert_contains "$(cat "$TMP_ROOT/u2.out")" "Open Unity Hub once"
 }
 
 test_unity_editor_already_installed_is_skipped() {
@@ -340,6 +355,7 @@ test_unity_editor_already_installed_is_skipped() {
   /bin/rm -f "$TMP_ROOT/hub-called"
   PATH="$bin:/usr/bin:/bin"
   export UNITY_HUB_BIN="$bin/unity-hub" UNITY_EDITORS_DIR="$TMP_ROOT/editors.$RANDOM"
+  export UNITY_HUB_SUPPORT_DIR="$TMP_ROOT/hub-support"; mkdir -p "$UNITY_HUB_SUPPORT_DIR"
   mkdir -p "$UNITY_EDITORS_DIR/6000.6.2f1/Unity.app"
   ( source_installer "$ROOT/install/86-unity.sh" ) > "$TMP_ROOT/u.out" 2>&1
   assert_eq "$?" "0"
