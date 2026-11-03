@@ -30,13 +30,19 @@ This runs installer scripts in `install/` in numeric order (00-*, 05-*, 10-*, et
 
 ### Directory Structure
 
-- `setup.sh` - Main entry point that sources all installers in order
+- `bootstrap.sh` - First step on a fresh Mac (no git yet): downloads a tarball, runs setup.sh, then makes the folder a git checkout
+- `setup.sh` - Main entry point: preflight questions (lib/preflight.sh), then sources all installers in order
+- `wipe-check.sh` - Read-only pre-wipe report of anything a wipe would lose; known-safe home entries in `wipe-check.safe`
 - `upgrade.sh` - Updates everything setup installed (see below)
 - `uninstall.sh` - Reverses setup (dry run by default, see below)
 - `install/` - Numbered installer scripts (XX-name.sh) run sequentially
 - `lib/` - Shared helper functions sourced by installers
 - `dotfiles/` - Config files deployed to `$HOME` by installers
 - `templates/` - Reference templates (e.g. `docker-compose/`) not auto-deployed
+- `tests/` - `test-lib.sh` (unit tests with fake commands and a sandboxed HOME), `test-wipe-check.sh`, `test-bootstrap.sh`, `lint-side-effects.sh`, `vm.sh` (whole-setup test in a Tart VM)
+- `docs/` - `new-machine.md` (wipe/restore checklist), `testing.md` (VM workflow), `superpowers/` (design and plan)
+
+Personal values never go in this public repo: they live in `~/.config/dotfiles/local.env` (written by the preflight; `DOTFILES_OP_ACCOUNT`, `DOTFILES_APPLE_ID_ITEM`, `DOTFILES_PRIVATE_REPO`) or in the private companion repo that `install/88-private.sh` clones.
 
 ### Library Functions (lib/)
 
@@ -61,6 +67,12 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/bootstrap.sh"
 
 `tests/lint-side-effects.sh` greps `install/*.sh` for raw side-effecting commands (cp, sed -i, brew install, git clone, ...) that bypass these helpers. Run it after editing an installer. A line that is genuinely read-only or only reachable outside dry-run can be marked `# dry-run: safe`.
 
+**run.sh** also has `run_timeout SECONDS CMD...` (exit 124 on timeout, kills the whole process tree; commands only, not shell functions, and so not usable under `ui_spin`/gum), `install_failed KIND NAME RETRY_HINT` (error line + end-of-run note; the run continues) and `kill_tree PID`. `brew_install_formula`/`brew_install_cask` already use them: a failed or hung install never aborts setup.
+
+**preflight.sh** - Every question setup asks, up front (`preflight_run`); nothing mid-run. `preflight_interactive` (override with `DOTFILES_INTERACTIVE=0|1`).
+
+**op.sh** - `op_ready`, `xcodes_credentials_from_op`. Always pass `--account "$DOTFILES_OP_ACCOUNT"`. Don't gate on `op whoami`: it fails after an idle timeout while `op read` would just show a Touch ID prompt.
+
 **fs.sh** - Filesystem helpers:
 - `ensure_dir <path>` - Create directory if missing
 
@@ -72,16 +84,16 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/bootstrap.sh"
 ### Installer Naming Convention
 
 Scripts are prefixed with numbers to control execution order:
-- 00-09: Bootstrap (Homebrew, build dependencies)
-- 10-19: System config (macOS defaults, directories, editorconfig)
-- 20-29: Build tools (Xcode, mas)
+- 00-09: Bootstrap (Homebrew, 1Password, build dependencies, CLI tools)
+- 10-19: System config (macOS defaults, Dock, directories, editorconfig)
 - 30-39: Terminal & shell (Ghostty, tmux, zsh, direnv)
-- 40-49: Window management (Rectangle), git config, SSH, networking/VPN
-- 50-59: Browsers
+- 40-49: Git config, SSH, networking/VPN
+- 50-59: Browsers (and Chrome policies)
 - 60-69: Productivity (apps, CAD/3D, AI tools)
-- 70-79: Dev tools (Docker, IDEs, API tools, Claude Code config, database clients)
-- 80-89: Mobile development (Watchman, CocoaPods)
-- 90-99: Language runtimes (Elixir/Erlang, Node, Python, Go, Rust, Java, OpenTofu)
+- 70-79: Dev tools (Docker, IDEs, API tools, Claude Code/Codex config, database clients)
+- 80-89: Mobile development, Unity (86), private repo (88)
+- 90-96: Language runtimes (Elixir/Erlang, Node, Python, Go, Rust, Java, OpenTofu)
+- 97-98: Apple, always last so nothing waits on it: Xcode via xcodes (97), TestFlight/Developer via mas (98)
 
 ### Writing New Installers
 
@@ -91,7 +103,9 @@ Scripts are prefixed with numbers to control execution order:
 4. Use `log` function for all output (prefixes with script name)
 5. Use idempotent checks (installers may run multiple times)
 6. Route every side effect through `run`, `deploy_file`, `defaults_write`, `append_line`, `write_file`, or the brew helpers so `--dry-run` stays truthful; run `tests/lint-side-effects.sh`
-7. Use `return 1` for errors (scripts are sourced, not executed)
+7. Use `return 1` only for bugs in setup itself; for an install that fails or hangs, use `install_failed` (or the brew helpers, which do) so the run continues
+8. Never prompt mid-run: add questions to `lib/preflight.sh`
+9. Add a test to `tests/test-lib.sh` (fake commands on PATH, `source_installer`); run `bash tests/test-lib.sh`
 
 ### Logging Conventions
 
