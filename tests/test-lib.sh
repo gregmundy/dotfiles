@@ -126,6 +126,26 @@ test_clt_headless_install() {
   [[ ! -f "$state/dialog" ]] || fail "fell back to the GUI dialog"
 }
 
+test_clt_retries_until_listed() {
+  local bin state; bin="$(fake_bin)"; state="$TMP_ROOT/clt2.$RANDOM"
+  mkdir -p "$state/usr/bin"; echo 0 > "$state/calls"
+  fake_cmd "$bin" xcode-select "case \"\$1\" in -p) [ -f '$state/installed' ] && echo '$state' && exit 0; exit 2 ;; --install) touch '$state/dialog' ;; esac"
+  # The catalog isn't ready on the first two listings (seen right after boot).
+  fake_cmd "$bin" softwareupdate "case \"\$1\" in
+    -l) n=\$(cat '$state/calls'); n=\$((n + 1)); echo \$n > '$state/calls'
+        [ \$n -ge 3 ] && printf '* Label: Command Line Tools for Xcode 27.2-27.2\n' ;;
+    -i) touch '$state/installed' ;;
+  esac"
+  fake_cmd "$bin" sudo 'exec "$@"'
+  fake_cmd "$bin" sleep 'exit 0'
+  PATH="$bin:/usr/bin:/bin"
+  load_libs
+  brew_ensure_clt
+  assert_eq "$?" "0"
+  [[ -f "$state/installed" ]] || fail "never installed (listed $(cat "$state/calls") times)"
+  [[ ! -f "$state/dialog" ]] || fail "fell back to the GUI dialog"
+}
+
 # ── Xcode selection ─────────────────────────────────────────────────────
 
 test_xcode_newest_app() {

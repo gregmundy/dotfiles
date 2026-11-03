@@ -108,11 +108,17 @@ brew_ensure_clt() {
   # Headless first: the marker file makes softwareupdate list the CLT package
   # (the same trick Homebrew's installer uses), so no dialog needs a click.
   ui_step "Installing Xcode Command Line Tools..."
-  local marker=/tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress label
+  local marker=/tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress label="" attempt
   touch "$marker"
-  label="$(softwareupdate -l 2>/dev/null \
-    | sed -n 's/^[[:space:]]*\* Label: \(Command Line Tools.*\)$/\1/p' \
-    | sort -V | tail -n 1)"
+  # Right after a (VM) boot the Software Update catalog can come back without
+  # the package for a while, so list a few times before giving up.
+  for attempt in 1 2 3 4 5 6; do
+    label="$(softwareupdate -l 2>/dev/null \
+      | sed -n 's/^[[:space:]]*\* Label: \(Command Line Tools.*\)$/\1/p' \
+      | sort -V | tail -n 1)"
+    [[ -n "$label" ]] && break
+    [[ "$attempt" -lt 6 ]] && { ui_step "Command Line Tools not listed by Software Update yet; retrying..."; sleep 20; }
+  done
   if [[ -n "$label" ]]; then
     run_timeout 1800 sudo softwareupdate -i "$label" || true
   fi
