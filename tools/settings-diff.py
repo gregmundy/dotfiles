@@ -8,6 +8,8 @@ Without --all, only domains that hold settings people choose are shown.
 """
 import datetime, json, os, plistlib, re, sys
 
+# Settings whose names look like noise but are real choices.
+KEEP = re.compile(r"^(show-recents|AppWindowGroupingBehavior|EnableTiledWindowMargins|NewWindowTarget|tilesize|largesize)$")
 NOISE = re.compile(r"(window|frame|date|time(stamp)?$|last|recent|cache|uuid|version|count|history|"
                    r"session|token|identifier$|state|nsnavpanel|nstableview|nssplitview|nstoolbar|"
                    r"nsoutlineview|lru|seen|shown|did|has(been)?|migrat|onboard|tip|badge|cookie|"
@@ -47,7 +49,7 @@ def main():
             a = load(os.path.join(d, fn)) or {}
             b = load(os.path.join(base, scope, fn)) or {}
             rows = [(k, short(v), "changed" if k in b else "added")
-                    for k, v in a.items() if not NOISE.search(k) and not (k in b and b[k] == v)]
+                    for k, v in a.items() if (KEEP.match(k) or not NOISE.search(k)) and not (k in b and b[k] == v)]
             if not rows: continue
             found += len(rows)
             print("## %s%s (%d)" % ("-currentHost " if scope == "host" else "", dom, len(rows)))

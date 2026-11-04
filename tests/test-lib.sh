@@ -746,6 +746,24 @@ test_python_installs_newest_stable() {
   [[ "$calls" != *3.12* && "$calls" != *3.13* && "$calls" != *3.15.0a3* ]] || fail "installed an old or prerelease Python: $calls"
 }
 
+test_python_ignores_homebrews_python() {
+  # Homebrew pulled in its own CPython as a dependency; uv lists it as
+  # installed unless asked for uv-managed ones only.
+  local bin; bin="$(fake_bin)"
+  /bin/rm -f "$TMP_ROOT/uv-calls"
+  fake_cmd "$bin" brew 'exit 0'
+  fake_cmd "$bin" uv "echo \"\$*\" >> '$TMP_ROOT/uv-calls'
+    case \"\$*\" in
+      'python list --only-downloads'*) printf 'cpython-3.14.7-macos-aarch64-none   <download available>\n' ;;
+      *'--managed-python'*) ;;
+      'python list --only-installed'*) printf 'cpython-3.14.7-macos-aarch64-none   /opt/homebrew/bin/python3.14\n' ;;
+    esac; exit 0"
+  PATH="$bin:/usr/bin:/bin"
+  ( source_installer "$ROOT/install/92-python.sh" ) > "$TMP_ROOT/py2.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/py2.out")"
+  assert_contains "$(grep '^python install' "$TMP_ROOT/uv-calls")" "python install 3.14.7"
+}
+
 test_node_installs_newest_stable_not_prerelease() {
   local bin; bin="$(fake_bin)"
   fake_cmd "$bin" brew 'exit 0'

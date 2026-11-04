@@ -51,11 +51,13 @@ defaults_write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadThreeF
 # Dock: no open-app dots; bottom-right hot corner = Quick Note
 defaults_write com.apple.dock show-process-indicators -bool false
 defaults_write com.apple.dock wvous-br-corner -int 14
+defaults_write com.apple.dock show-recents -bool false   # no "recent apps" section
 
 # Finder: sidebar and preview pane
 defaults_write com.apple.finder ShowSidebar -bool true
 defaults_write com.apple.finder ShowPreviewPane -bool true
 defaults_write com.apple.finder PreviewPaneWidth -int 480
+defaults_write com.apple.finder NewWindowTarget -string PfAF   # new windows open to Recents
 
 # Desktop & Stage Manager (copied from Greg's settings as they differ from a
 # clean macOS 27: desktop items hidden, widgets shown, Stage Manager strip
@@ -64,6 +66,8 @@ defaults_write com.apple.WindowManager HideDesktop -bool true
 defaults_write com.apple.WindowManager AutoHide -bool true
 defaults_write com.apple.WindowManager StandardHideWidgets -bool false
 defaults_write com.apple.WindowManager StageManagerHideWidgets -bool false
+defaults_write com.apple.WindowManager AppWindowGroupingBehavior -int 1    # group windows by application
+defaults_write com.apple.WindowManager EnableTiledWindowMargins -bool false # tiled windows have no margins
 
 # Screenshots to the clipboard (screen recordings still go to files)
 defaults_write com.apple.screencapture target -string clipboard
