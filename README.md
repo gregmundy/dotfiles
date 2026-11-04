@@ -56,7 +56,7 @@ The laptops are meant to be disposable. [docs/new-machine.md](docs/new-machine.m
 | Category | Apps |
 |----------|------|
 | **Productivity** | Obsidian, Notion, Todoist, Linear, Figma, Grammarly, AppCleaner |
-| **3D & Games** | Unity Hub (+ the Unity editor in `dotfiles/unity/editors.txt`), Blender, Bambu Studio, Autodesk Fusion |
+| **3D & Games** | Unity Hub (+ the Unity editor in `dotfiles/unity/editors.txt`), Blender, Bambu Studio |
 | **Communication** | Slack, Discord, Zoom |
 | **Browsers** | Chrome, DuckDuckGo |
 | **AI** | Claude, Claude Code, ChatGPT, Codex (app + CLI), Cursor, Cursor CLI, opencode, LM Studio, Ollama, llamavm |

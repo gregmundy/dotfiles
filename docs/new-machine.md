@@ -47,8 +47,8 @@ almost everything; this is the part it can't do for you, in order.
   account that already has one, pick the existing profile; otherwise blank
   duplicates pile up.
 - **Apps:** Claude, Codex, ChatGPT, Slack, Linear, Notion, Todoist, Obsidian,
-  Figma, Spotify, Discord, Zoom, Docker, Tailscale, ProtonVPN, Unity Hub,
-  Autodesk Fusion (`ngrok config add-authtoken` for ngrok).
+  Figma, Spotify, Discord, Zoom, Docker, Tailscale, ProtonVPN, Unity Hub
+  (`ngrok config add-authtoken` for ngrok).
 - **Command-line logins:** `claude` and `codex` (first run), `fly auth login`,
   `supabase login`, `vercel login`, `docker login` as needed.
 - **VS Code:** turn on Settings Sync (Accounts menu → Backup and Sync Settings).

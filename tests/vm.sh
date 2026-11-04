@@ -190,7 +190,7 @@ cmd_test() {
   cmd_new
   cmd_push
   # Placeholder identity so nothing asks; shorter limits so VM-only hangs
-  # (Autodesk Fusion's installer, VS Code's CLI) don't take hours.
+  # (a stalled cask installer, VS Code's CLI) don't take hours.
   vssh 'printf "[user]\n    name = VM Test\n    email = vm-test@example.invalid\n[commit]\n    gpgsign = false\n" > ~/.gitconfig.local'
   say "Running setup in the VM (unattended; this takes about an hour)..."
   vssh "cd ~/dotfiles && DOTFILES_INTERACTIVE=0 DOTFILES_CASK_TIMEOUT=${DOTFILES_CASK_TIMEOUT:-900} \

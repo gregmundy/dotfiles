@@ -79,8 +79,8 @@ failures.
   it logs in automatically, sleep and the screensaver are off, and sudo needs
   no password. Anything that depends on those (permission prompts, App Store
   behavior, first-launch dialogs) still needs a real Mac.
-- **Some installers behave differently in a VM:** Autodesk Fusion's installer
-  and VS Code's command-line tool hang there (listed in the expected skips).
+- **Some installers behave differently in a VM:** VS Code's command-line tool
+  hangs there (listed in the expected skips).
 
 ## Gotchas
 

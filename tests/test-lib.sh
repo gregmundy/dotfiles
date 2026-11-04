@@ -536,8 +536,7 @@ vm_log() { # vm_log FILE NOTE...
 
 test_vm_report_allows_expected_skips() {
   local log="$TMP_ROOT/vm-ok.log"
-  vm_log "$log" "cask autodesk-fusion failed or timed out — retry: brew install --cask autodesk-fusion" \
-                "vscode-extension ms-python.python failed or timed out — retry: ./setup.sh vscode" \
+  vm_log "$log" "vscode-extension ms-python.python failed or timed out — retry: ./setup.sh vscode" \
                 "Xcode skipped: 1Password isn't signed in"
   DOTFILES_VM_STATE="$TMP_ROOT/vmstate" "$ROOT/tests/vm.sh" report "$log" > "$TMP_ROOT/r.out" 2>&1
   assert_eq "$?" "0" "$(cat "$TMP_ROOT/r.out")"
