@@ -8,6 +8,7 @@
 #   tests/vm.sh ssh [cmd]   shell in the VM, or run one command
 #   tests/vm.sh push        copy this working tree (uncommitted changes too) to ~/dotfiles
 #   tests/vm.sh test        new + push + run setup unattended; non-zero on unexpected failures
+#   tests/vm.sh live        new VM in a window, setup running in its Terminal: watch it live
 #   tests/vm.sh gui         show the VM in a window
 #   tests/vm.sh baseline    export a clean Mac's settings (for tools/settings-diff.sh)
 #   tests/vm.sh destroy     delete the throwaway VM
@@ -81,11 +82,13 @@ local_network_ok() {
   return 1
 }
 
-# Boot NAME headless (if not running) and wait for SSH; prints the IP.
+# Boot NAME (headless, or in a window with --gui) if not running, and wait
+# for SSH; prints the IP.
 boot_and_wait() {
-  local name="$1" ip
+  local name="$1" ip graphics=(--no-graphics)
+  [[ "${2:-}" == "--gui" ]] && graphics=()
   if ! tart list 2>/dev/null | awk -v n="$name" '$2 == n && $NF == "running" {f=1} END {exit !f}'; then
-    nohup "$(tart_bin)" run "$name" --no-graphics > "$STATE/run-$name.log" 2>&1 &
+    nohup "$(tart_bin)" run "$name" ${graphics[@]+"${graphics[@]}"} > "$STATE/run-$name.log" 2>&1 &
   fi
   ip="$(tart ip "$name" --wait 240)" || die "VM $name didn't get an IP address"
   local _ err
@@ -145,8 +148,8 @@ cmd_new() {
   cmd_destroy
   say "Cloning $BASE to $VM (100 GB disk, 8 GB memory, 4 CPUs)..."
   tart clone "$BASE" "$VM"
-  tart set "$VM" --disk-size 100 --memory 8192 --cpu 4
-  local ip; ip="$(boot_and_wait "$VM")"
+  tart set "$VM" --disk-size 100 --memory 8192 --cpu 4 --display 1920x1200
+  local ip; ip="$(boot_and_wait "$VM" "${1:-}")"
   authorize_key "$ip"
   echo "$ip" > "$STATE/$VM.ip"
   say "VM $VM is up at $ip: tests/vm.sh ssh"
@@ -158,6 +161,23 @@ cmd_push() {
   say "Copying the working tree to the VM's ~/dotfiles..."
   (cd "$ROOT" && git ls-files -co --exclude-standard -z | tar --null -T - -czf -) \
     | vssh '/bin/rm -rf ~/dotfiles && mkdir ~/dotfiles && tar -xzf - -C ~/dotfiles'
+}
+
+# A fresh VM in a window, with setup running in a Terminal window inside it,
+# so you can watch (and answer its first questions) live.
+cmd_live() {
+  cmd_new --gui
+  cmd_push
+  vssh 'printf "[user]\n    name = VM Test\n    email = vm-test@example.invalid\n[commit]\n    gpgsign = false\n" > ~/.gitconfig.local
+cat > ~/Desktop/run-setup.command <<"CMD"
+#!/bin/zsh -l
+cd ~/dotfiles
+echo "Running ./setup.sh. Answers: Return skips each personal setting; n for the App Store."
+./setup.sh
+echo; echo "Done. This window stays open."
+CMD
+chmod +x ~/Desktop/run-setup.command && open ~/Desktop/run-setup.command'
+  say "Setup is running in the VM's Terminal window (log in as admin / admin if asked)."
 }
 
 cmd_gui() {
@@ -243,6 +263,7 @@ case "${1:-help}" in
   ssh)      shift; ensure_key; cmd_ssh "$@" ;;
   push)     cmd_push ;;
   test)     cmd_test ;;
+  live)     cmd_live ;;
   gui)      cmd_gui ;;
   baseline) cmd_baseline ;;
   destroy)  cmd_destroy ;;

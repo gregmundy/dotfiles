@@ -44,6 +44,9 @@ and passwordless sudo.
 tests/vm.sh test                  # new VM + your working tree + unattended setup; exit 1 on unexpected failures
 tests/vm.sh report                # re-read the last run's log (~/.cache/dotfiles-vm/last-test.log)
 
+# Watch setup run live, in a window:
+tests/vm.sh live                  # fresh VM on screen, ./setup.sh running in its Terminal
+
 # Poke around a fresh Mac:
 tests/vm.sh new                   # fresh clone of clean-mac, booted headless, SSH ready
 tests/vm.sh ssh                   # shell in it (or: tests/vm.sh ssh 'sw_vers')
