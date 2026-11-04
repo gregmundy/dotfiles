@@ -179,9 +179,13 @@ NODE_BIN_DIR="$(dirname "$(command -v node)")"
 if [[ -x "${NODE_BIN_DIR}/pnpm" && -x "${NODE_BIN_DIR}/yarn" ]]; then
   log "✓ Corepack already enabled"
 else
+  # Node 25+ doesn't bundle Corepack; it comes from default-packages above.
   log "Enabling Corepack..."
-  run corepack enable 2>/dev/null || true
-  log "✓ Corepack enabled (yarn/pnpm managed natively)"
+  if run corepack enable 2>/dev/null; then
+    log "✓ Corepack enabled (yarn/pnpm managed natively)"
+  else
+    install_failed tool corepack "npm install -g corepack && corepack enable"
+  fi
 fi
 
 # Sanity check: the node on PATH must be nvm's, not Homebrew's.

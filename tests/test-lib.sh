@@ -773,6 +773,32 @@ NVM
   [[ "$(cat "$TMP_ROOT/nvm-calls")" != *alpha* ]] || fail "installed a prerelease Node"
 }
 
+test_corepack_is_installed_and_failure_is_reported() {
+  # Node 25+ doesn't bundle Corepack, so it has to come from default-packages.
+  grep -qxF corepack "$ROOT/dotfiles/nvm/default-packages" || fail "corepack missing from default-packages"
+  local bin; bin="$(fake_bin)"
+  fake_cmd "$bin" brew 'exit 0'
+  fake_cmd "$bin" node 'echo v26.14.0'
+  fake_cmd "$bin" npm 'echo "{}"'
+  fake_cmd "$bin" corepack 'exit 1'
+  export HOME="$TMP_ROOT/nodehome.$RANDOM"; mkdir -p "$HOME/.nvm/alias"
+  printf 'plugins=(git nvm)\nzstyle ":omz:plugins:nvm" autoload true\nsource $ZSH/oh-my-zsh.sh\n' > "$HOME/.zshrc"
+  cat > "$HOME/.nvm/nvm.sh" <<'NVM'
+nvm() {
+  case "$1" in
+    ls-remote) echo '       v26.14.0' ;;
+    ls) return 0 ;;
+  esac
+  return 0
+}
+NVM
+  PATH="$bin:/usr/bin:/bin:/opt/homebrew/bin"
+  ( TEST_HOME="$HOME" source_installer "$ROOT/install/91-node.sh"; echo "NOTES:${_UI_DEFERRED_NOTES[*]:-}" ) > "$TMP_ROOT/cp.out" 2>&1
+  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/cp.out")"
+  if grep -q 'Corepack enabled' "$TMP_ROOT/cp.out"; then fail "claimed Corepack was enabled when it failed"; fi
+  assert_contains "$(cat "$TMP_ROOT/cp.out")" "corepack failed or timed out"
+}
+
 test_unity_installs_newest_stable_editor() {
   local bin; bin="$(fake_bin)"
   fake_cmd "$bin" brew 'exit 0'

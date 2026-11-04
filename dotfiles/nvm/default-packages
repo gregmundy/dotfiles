@@ -1,6 +1,7 @@
 # Packages installed automatically with each new Node version
 
 bun
+corepack
 eas-cli
 inngest-cli
 tsx
