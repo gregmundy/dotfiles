@@ -139,6 +139,7 @@ tier_configs() {
   trash_if_matches "${HOME}/Library/Application Support/Code/User/keybindings.json" "${D}/vscode/keybindings.json"
   trash_if_matches "${HOME}/.claude/CLAUDE.md"        "${D}/claude/CLAUDE.md"
   trash_if_matches "${HOME}/.config/direnv/direnvrc"  "${D}/direnv/direnvrc"
+  trash_if_matches "${HOME}/.config/uv/uv.toml"       "${D}/uv/uv.toml"
 
   # Files setup generated or merged (never identical to a repo file).
   trash_path "${HOME}/.gitconfig.local"

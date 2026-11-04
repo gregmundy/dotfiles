@@ -32,7 +32,7 @@ Sections (default: all except xcode, in this order):
   node      Install the newest Node.js release and repin the default (via install/91-node.sh)
   elixir    Install the latest Erlang/Elixir and set as global (via install/90-elixir.sh)
   rust      rustup update
-  python    uv python upgrade, then install the newest Python (via install/92-python.sh)
+  python    uv python upgrade (patch releases of uv-managed Pythons)
   npm       npm update -g inside the active nvm Node
   claude    claude update
   codex     codex update
@@ -135,10 +135,9 @@ section_rust() {
 section_python() {
   ui_header "python"
   if ! have uv; then ui_skip "uv not installed"; return 0; fi
-  # Patch releases for installed CPython builds, then the newest release
-  # itself (via install/92-python.sh, so "newest" is decided in one place).
+  # Patch releases for the uv-managed Pythons projects have pulled in. There's
+  # no global Python to move to a new release (see install/92-python.sh).
   run uv python upgrade
-  run_installer 92-python
 }
 
 section_npm() {

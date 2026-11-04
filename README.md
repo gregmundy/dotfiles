@@ -194,7 +194,7 @@ Both use their vendors' own installers (not Homebrew or npm) and update themselv
 Node is managed by nvm: setup installs the newest stable release (Current, not LTS) and pins the default alias to it. If `node` ever resolves to `/opt/homebrew/bin/node` (a dependency of mongosh and opencode), re-run `./setup.sh node` to repin.
 
 ### Versions
-A brand-new install always gets the newest stable release of everything: Homebrew packages, Xcode, Node (Current, not LTS), Python, Erlang/Elixir, Rust, Go, Java, and the Unity editor (`latest` in `dotfiles/unity/editors.txt`). Alphas, betas, RCs and nightlies are skipped. Setup never upgrades what's already installed; `./upgrade.sh` does (Xcode only with `./upgrade.sh xcode`).
+A brand-new install always gets the newest stable release of everything: Homebrew packages, Xcode, Node (Current, not LTS), Erlang/Elixir, Rust, Go, Java, and the Unity editor (`latest` in `dotfiles/unity/editors.txt`). Alphas, betas, RCs and nightlies are skipped. Python is the exception on purpose: setup installs only `uv` and leaves the system's Python alone; each project gets a virtual environment (`uv venv`, `uv run`), and uv downloads the newest Python for it on first use. Setup never upgrades what's already installed; `./upgrade.sh` does (Xcode only with `./upgrade.sh xcode`).
 
 ### Xcode and App Store apps
 Xcode installs last, through `xcodes`, at the latest release (add betas or RCs by hand with `xcodes install <version>`). The Apple ID comes from 1Password; if 1Password isn't ready, there's no terminal, or nobody enters the 2FA code within 10 minutes, it's skipped with a note (`./setup.sh xcode`). If Apple's sign-in keeps failing, download the `.xip` from developer.apple.com and run `xcodes install --path <file.xip>`. Setup always selects the newest installed Xcode (by version), so a newly installed or upgraded one becomes the active one. TestFlight and the Developer app come from the App Store via `mas`, only after you've confirmed you're signed in.
@@ -209,7 +209,7 @@ Setup asks for your password once at the start and keeps the sudo session alive 
 Setup only installs what's missing; it never upgrades. To bring the machine up to date:
 
 ```bash
-./upgrade.sh              # brew, App Store, newest Node, Erlang/Elixir, Rust, newest Python, npm globals, Claude Code, Codex, VS Code extensions, brew cleanup
+./upgrade.sh              # brew, App Store, newest Node, Erlang/Elixir, Rust, uv Pythons, npm globals, Claude Code, Codex, VS Code extensions, brew cleanup
 ./upgrade.sh --dry-run    # list what would be upgraded
 ./upgrade.sh brew mas     # only some sections
 ./upgrade.sh --greedy     # also upgrade self-updating casks (Chrome, Slack, ...)

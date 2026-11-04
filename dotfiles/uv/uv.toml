@@ -1,0 +1,6 @@
+# uv settings, deployed to ~/.config/uv/uv.toml by install/92-python.sh.
+#
+# Environments (uv venv, uv run) only use Pythons uv installs itself, never the
+# system's /usr/bin/python3 or one Homebrew pulled in as a dependency. When a
+# project doesn't ask for a version, uv downloads the newest release.
+python-preference = "only-managed"

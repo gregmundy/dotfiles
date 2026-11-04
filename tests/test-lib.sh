@@ -729,39 +729,21 @@ test_private_install_failure_becomes_note() {
   assert_contains "$(cat "$TMP_ROOT/pf2.out")" "./setup.sh private"
 }
 
-test_python_installs_newest_stable() {
+test_python_leaves_global_python_alone() {
+  # uv only: Python comes per project (uv venv / uv run), never globally.
   local bin; bin="$(fake_bin)"
-  /bin/rm -f "$TMP_ROOT/uv-calls"
-  fake_cmd "$bin" brew 'exit 0'
+  /bin/rm -f "$TMP_ROOT/uv-calls" "$TMP_ROOT/brew-calls"
+  fake_cmd "$bin" brew "echo \"\$*\" >> '$TMP_ROOT/brew-calls'; case \"\$1\" in list) exit 1 ;; esac; exit 0"
   fake_cmd "$bin" uv "echo \"\$*\" >> '$TMP_ROOT/uv-calls'
-    case \"\$*\" in
-      'python list --only-downloads'*) printf 'cpython-3.15.0a3-macos-aarch64-none   <download available>\ncpython-3.14.7-macos-aarch64-none   <download available>\ncpython-3.13.15-macos-aarch64-none  <download available>\n' ;;
-      'python list --only-installed'*) ;;
-    esac; exit 0"
+    case \"\$*\" in 'python list --only-downloads'*) printf 'cpython-3.14.7-macos-aarch64-none   <download available>\n' ;; esac; exit 0"
   PATH="$bin:/usr/bin:/bin"
-  ( source_installer "$ROOT/install/92-python.sh" ) > "$TMP_ROOT/py.out" 2>&1
+  local h="$TMP_ROOT/pyhome.$RANDOM"
+  ( TEST_HOME="$h" source_installer "$ROOT/install/92-python.sh" ) > "$TMP_ROOT/py.out" 2>&1
   assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/py.out")"
-  local calls; calls="$(grep '^python install' "$TMP_ROOT/uv-calls")"
-  assert_contains "$calls" "python install 3.14.7"
-  [[ "$calls" != *3.12* && "$calls" != *3.13* && "$calls" != *3.15.0a3* ]] || fail "installed an old or prerelease Python: $calls"
-}
-
-test_python_ignores_homebrews_python() {
-  # Homebrew pulled in its own CPython as a dependency; uv lists it as
-  # installed unless asked for uv-managed ones only.
-  local bin; bin="$(fake_bin)"
-  /bin/rm -f "$TMP_ROOT/uv-calls"
-  fake_cmd "$bin" brew 'exit 0'
-  fake_cmd "$bin" uv "echo \"\$*\" >> '$TMP_ROOT/uv-calls'
-    case \"\$*\" in
-      'python list --only-downloads'*) printf 'cpython-3.14.7-macos-aarch64-none   <download available>\n' ;;
-      *'--managed-python'*) ;;
-      'python list --only-installed'*) printf 'cpython-3.14.7-macos-aarch64-none   /opt/homebrew/bin/python3.14\n' ;;
-    esac; exit 0"
-  PATH="$bin:/usr/bin:/bin"
-  ( source_installer "$ROOT/install/92-python.sh" ) > "$TMP_ROOT/py2.out" 2>&1
-  assert_eq "$?" "0" "$(tail -3 "$TMP_ROOT/py2.out")"
-  assert_contains "$(grep '^python install' "$TMP_ROOT/uv-calls")" "python install 3.14.7"
+  assert_contains "$(cat "$TMP_ROOT/brew-calls")" "install uv"
+  if grep -q 'python install' "$TMP_ROOT/uv-calls" 2>/dev/null; then fail "installed a global Python: $(cat "$TMP_ROOT/uv-calls")"; fi
+  # Environments use uv's own (newest) Pythons, never the system's.
+  assert_contains "$(cat "$h/.config/uv/uv.toml" 2>/dev/null)" 'python-preference = "only-managed"'
 }
 
 test_node_installs_newest_stable_not_prerelease() {
