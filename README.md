@@ -62,7 +62,6 @@ The laptops are meant to be disposable. [docs/new-machine.md](docs/new-machine.m
 | **AI** | Claude, Claude Code, ChatGPT, Codex (app + CLI), Cursor, Cursor CLI, opencode, LM Studio, Ollama, llamavm |
 | **Media** | Spotify |
 | **Security** | 1Password, 1Password CLI |
-| **Entertainment** | Steam |
 
 ### System configuration
 

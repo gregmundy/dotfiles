@@ -302,7 +302,6 @@ tier_homebrew() {
   if [[ -d /Library/Developer/CommandLineTools ]]; then
     run sudo rm -rf /Library/Developer/CommandLineTools
   fi
-  ui_note "Rosetta 2 cannot be uninstalled; a factory reset removes it."
 }
 
 # ── Main ─────────────────────────────────────────────────────────────
