@@ -30,9 +30,14 @@ defaults_write com.apple.finder ShowPathbar -bool true
 defaults_write com.apple.finder ShowStatusBar -bool true
 defaults_write com.apple.finder FXDefaultSearchScope -string "SCcf"   # search current folder
 
-# Keyboard (log out/in may be required)
-defaults_write NSGlobalDomain KeyRepeat -int 1
-defaults_write NSGlobalDomain InitialKeyRepeat -int 15
+# Keyboard repeat: macOS's own defaults. Earlier versions of this setup forced
+# the fastest repeat (KeyRepeat 1, InitialKeyRepeat 15); remove those keys if
+# they're still set (takes effect after logging out and back in).
+for key in KeyRepeat InitialKeyRepeat; do
+  if defaults read NSGlobalDomain "$key" >/dev/null 2>&1; then
+    run defaults delete NSGlobalDomain "$key"
+  fi
+done
 
 # Trackpad: tap to click, three-finger drag
 defaults_write com.apple.AppleMultitouchTrackpad Clicking -bool true
@@ -117,7 +122,7 @@ if [[ "$_UI_COUNT_INSTALLED" -ne "$BEFORE" ]] || { dry_run && [[ "$_UI_COUNT_PLA
   run killall Dock || true
   run killall Finder || true
   run killall SystemUIServer || true
-  log "NOTE: If keyboard repeat doesn't feel updated, log out and back in."
+  log "NOTE: Keyboard repeat changes take effect after you log out and back in."
 fi
 
 log "✓ UI defaults applied"
