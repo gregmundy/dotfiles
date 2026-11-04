@@ -85,6 +85,15 @@ go                       disposable
 .appstoreconnect         1password    # restore with dotfiles-private/bin/asc-key
 actions-runner           github       # documented in dotfiles-private/docs/runner.md
 
+.lmstudio                disposable   # models re-download; chats not worth keeping
+.lmstudio-home-pointer   disposable
+.llamavm                 disposable
+.zsh_history             disposable
+.zhrc.old                disposable
+PyCharmMiscProject       disposable
+PycharmProjects          disposable
+Unity?user?templates     disposable
+
 # ── Acknowledged secret-looking files ─────────────────────────────────
 .claude/daemon/*.key     disposable   # Claude Code's local runtime keys
 .claude/sessions/*.key   disposable
