@@ -15,4 +15,6 @@ brew_install_cask duckduckgo
 defaults_write com.google.Chrome ProfilePickerOnStartupAvailability -int 1
 # 1Password handles passwords, so Chrome never offers to save them.
 defaults_write com.google.Chrome PasswordManagerEnabled -bool false
+# Don't download Chrome's 4 GB on-device AI model.
+defaults_write com.google.Chrome GenAILocalFoundationalModelSettings -int 1
 log "✓ Browsers installed"
